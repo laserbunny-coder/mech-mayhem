@@ -310,6 +310,42 @@
     $('dialog').classList.add('wide');
   }
   $('btn-medals').addEventListener('click', showMedals);
+
+  // ---------- save: progress is kept in this browser by itself; a code moves it anywhere else ----------
+  let pendingSave = null;
+  function saveDialog(msg) {
+    if (mode === 'editor') { MG.toast('Save or cancel the part you are building first.'); return; }
+    MG.persist(save); pendingSave = null; let ok = false; try { ok = !!localStorage.getItem('ironwright-save-v1'); } catch (e) { ok = false; }
+    const R = recs(), cell = (k, v) => '<div class="stat"><dt>' + k + '</dt><dd class="num">' + v + '</dd></div>';
+    dialog('<h2>Save</h2>' + (msg ? '<p class="newmedal">' + msg + '</p>' : '') +
+      '<p>' + (ok ? '<b>Your progress is saved.</b> The game saves by itself on this device, in this browser, every time something changes. No account is needed. Come back to this same page and it will all be here.' : '<b>This browser is blocking saves</b>, so progress will be lost when you close the page. Private windows often do this. Use the save code below to keep it.') + '</p>' +
+      '<dl class="stats">' + cell('Credits', save.credits.toLocaleString('en-US')) + cell('Parts owned', save.owned.length + save.custom.length) + cell('Battles won', R.wins) + cell('Medals', R.medals.length + ' of ' + MEDALS.length) + '</dl>' +
+      '<h3>Take your save somewhere else</h3><p>To play on another phone, computer or browser, copy this save code, open the game there, and load it. Keep a copy somewhere safe as a backup too.</p>' +
+      '<textarea id="save-code" class="code" readonly rows="3" aria-label="Your save code"></textarea>' +
+      '<div class="row"><button type="button" data-act="savecopy">Copy code</button><button type="button" data-act="savefile">Download as a file</button></div>' +
+      '<h3>Load a save</h3><p>Paste a save code here, or pick a save file. It replaces the progress on this device.</p>' +
+      '<textarea id="load-code" class="code" rows="3" placeholder="Paste a save code" aria-label="Save code to load"></textarea>' +
+      '<div class="row"><button type="button" data-act="savepick">Pick a file</button><button type="button" data-act="saveload">Load this save</button></div><input id="load-file" type="file" accept=".txt,text/plain" hidden>' +
+      '<div class="row"><button type="button" class="primary" data-act="close">Done</button></div>');
+    $('dialog').classList.add('wide'); $('save-code').value = MG.saveCode(save);
+    $('load-file').addEventListener('change', e => { const f = e.target.files && e.target.files[0]; if (!f) return; const rd = new FileReader(); rd.onload = () => { $('load-code').value = String(rd.result); }; rd.readAsText(f); });
+  }
+  function saveAction(a) {
+    if (a === 'savecopy') { const t = $('save-code'); t.focus(); t.select(); const done = () => MG.toast('Save code copied.'), manual = () => { let ok = false; try { ok = document.execCommand('copy'); } catch (e) { ok = false; } MG.toast(ok ? 'Save code copied.' : 'The code is selected. Copy it with Ctrl C or a long press.'); }; if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t.value).then(done, manual); else manual(); }
+    else if (a === 'savefile') { try { const el = document.createElement('a'); el.href = URL.createObjectURL(new Blob([$('save-code').value], { type: 'text/plain' })); el.download = 'mech-mayhem-save.txt'; document.body.appendChild(el); el.click(); el.remove(); MG.toast('Save file downloaded.'); } catch (e) { MG.toast('This page cannot download files. Copy the code instead.'); } }
+    else if (a === 'savepick') $('load-file').click();
+    else if (a === 'saveload') {
+      const s = MG.readCode($('load-code').value); if (!s) { MG.toast('That is not a Mech Mayhem save code.'); return; }
+      pendingSave = s; const m = (s.records && s.records.medals || []).length;
+      dialog('<h2>Load this save?</h2><p>It has <b>' + s.credits.toLocaleString('en-US') + ' credits</b>, ' + (s.owned.length + (s.custom || []).length) + ' parts and ' + m + ' medals.</p><p>It will replace the progress on this device, which has ' + save.credits.toLocaleString('en-US') + ' credits. This cannot be undone, so copy your current save code first if you want to keep it.</p><div class="row"><button type="button" data-act="savedlg">Go back</button><button type="button" class="primary" data-act="saveyes">Replace my progress</button></div>');
+    }
+    else if (a === 'savedlg') saveDialog();
+    else if (a === 'saveyes' && pendingSave) {
+      if (!MG.storeRaw(pendingSave)) { saveDialog('This browser is blocking saves, so the save could not be loaded.'); return; }
+      location.reload();
+    }
+  }
+  $('btn-save').addEventListener('click', () => saveDialog());
   if (innerWidth < 520) $('btn-guide').textContent = 'Guide';
 
   // ---------- arcade: Alien run ----------
@@ -485,6 +521,7 @@
     else if (a === 'resume') { paused = false; closeDialog(); grab(); }
     else if (a === 'leave') { closeDialog(); battle.forfeit(); }
     else if (a === 'hangar') { closeDialog(); endBattle(); }
+    else if (a.startsWith('save')) saveAction(a);
     else if (a === 'runstart') startRun(0, 3);
     else if (a === 'fightstart') startFight(0);
     else if (a === 'stackstart') startStack();
@@ -771,5 +808,5 @@
   }
   window.addEventListener('resize', setOffsets);
   rebuildHangarMech(); setOffsets(); render(); requestAnimationFrame(frame);
-  MG.app = { save, wheelDialog, startRun, startFight, startStack, arcadeDialog, get bossPick() { return bossPick; }, get battle() { return battle; }, get mode() { return mode; }, startBattle, render, commit };
+  MG.app = { save, saveDialog, wheelDialog, startRun, startFight, startStack, arcadeDialog, get bossPick() { return bossPick; }, get battle() { return battle; }, get mode() { return mode; }, startBattle, render, commit };
 })(window.MG);

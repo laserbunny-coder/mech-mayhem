@@ -378,6 +378,7 @@
       barrel: new T.CylinderGeometry(0.2, 0.26, 1, 12).rotateX(PI / 2)
     });
   }
+  MG.buildWeaponModel = buildWeapon;
   MG.buildCustomModel = function (cp, m) {
     const g = grp(null); const sg = shapeGeos(); let ml = matList(m);
     // shapes left in bare metal show what the part is made of: chrome shines, iron is dull and dark, ceramic is pale

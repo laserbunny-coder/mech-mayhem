@@ -47,7 +47,8 @@ h1, h2, h3 { font-family: var(--display); margin: 0; text-wrap: balance; }
 #hud.runmode #radar, #hud.runmode #crosshair, #hud.runmode #sh-row, #hud.runmode #fuel-row, #hud.runmode #boost-row, #hud.runmode #build-row, #hud.runmode #super-row, #hud.runmode #speed, #hud.runmode:not(.fightmode) #tcol { display: none !important; }
 #hud.stackmode #vitals { display: none !important; }
 @media (max-width: 560px) { #hud.runmode #feed, #hud.runmode #vitals { margin-top: 54px; } #hud.runmode #feed div:nth-child(n+3) { display: none; } }
-#btn-sound, #btn-controls, #btn-guide, #btn-medals { padding: 7px 10px; white-space: nowrap; }
+#btn-sound, #btn-controls, #btn-guide, #btn-medals, #btn-save { padding: 7px 10px; white-space: nowrap; }
+textarea.code { width: 100%; box-sizing: border-box; background: #0a0e12; border: 1px solid var(--line); border-radius: 4px; padding: 8px; color: var(--fg); font: 12px ui-monospace, monospace; resize: vertical; word-break: break-all; user-select: text; -webkit-user-select: text; }
 .medals { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; margin: 0; padding: 0; list-style: none; } .medals li { border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px; font-size: 12.5px; color: var(--muted); background: var(--panel-solid); } .medals li b { display: block; font-size: 14px; color: var(--muted); margin-bottom: 2px; } .medals li.got { border-color: var(--amber); color: var(--fg); background: rgba(255, 180, 40, 0.1); } .medals li.got b { color: var(--amber); } .medals li.got b::before { content: '\2605  '; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .newmedal { border: 1px solid var(--amber); border-radius: 6px; padding: 8px 12px; background: rgba(255, 180, 40, 0.12); color: var(--amber); font-weight: 600; }
@@ -226,9 +227,10 @@ body:not(.touch) #touch { display: none; }
   #panel { width: 100%; top: 46%; border-right: 0; border-top-right-radius: 0; }
   .brand { font-size: 15px; letter-spacing: 0.08em; }
   #btn-sound { display: none; }
-  #topbar { gap: 8px; }
-  #btn-deploy { padding: 9px 14px; }
-  #btn-controls, #btn-guide, #btn-medals { padding: 7px 6px; font-size: 13px; }
+  #topbar { gap: 5px; }
+  #btn-deploy { padding: 9px 10px; }
+  #btn-controls, #btn-guide, #btn-medals, #btn-save { padding: 7px 5px; font-size: 12px; }
+  .credits { padding-left: 6px; padding-right: 6px; }
   .brand { display: none; }
   .credits { margin-left: auto; }
   .credits small { display: none; }
@@ -252,6 +254,7 @@ body:not(.touch) #touch { display: none; }
     <button id="btn-guide" type="button" title="Play a battle with the guide switched on">Refresher</button>
     <button id="btn-controls" type="button" title="How to play">Controls</button>
     <button id="btn-medals" type="button" title="Medals and records">Medals</button>
+    <button id="btn-save" type="button" title="Your saved progress, and how to move it">Save</button>
     <div class="credits num"><span id="credits">0</span><small>credits</small></div>
     <button id="btn-deploy" class="primary" type="button">Deploy</button>
   </div>

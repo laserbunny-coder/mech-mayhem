@@ -137,6 +137,12 @@ window.MG = window.MG || {};
     f.owned.forEach(id => { if (!s.owned.includes(id)) s.owned.push(id); });
     return s;
   };
+  // a save as a block of text that can be copied to another device or browser, and read back
+  MG.saveCode = function (s) { return 'MECH1-' + btoa(unescape(encodeURIComponent(JSON.stringify(s)))); };
+  MG.readCode = function (code) {
+    try { const t = String(code).trim().replace(/\s+/g, ''); if (!t.startsWith('MECH1-')) return null; const s = JSON.parse(decodeURIComponent(escape(atob(t.slice(6))))); return s && s.loadout && Array.isArray(s.owned) && typeof s.credits === 'number' ? s : null; } catch (e) { return null; }
+  };
+  MG.storeRaw = function (s) { try { localStorage.setItem(KEY, JSON.stringify(s)); return true; } catch (e) { return false; } };
   MG.persist = function (s) { try { localStorage.setItem(KEY, JSON.stringify(s)); } catch (e) { /* storage may be blocked */ } };
 
   // one line that compares a metal with steel
