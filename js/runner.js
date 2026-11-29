@@ -13,6 +13,14 @@
     { name: 'The hive', desc: 'The nest itself. Everything the aliens have, and the biggest heart at the end.', len: 620, pay: 1100 }
   ];
 
+  // the guns and modules picked for the run in the Arcade menu; it starts as whatever the mech is carrying
+  MG.RUN_MODS = ['jumpjets', 'booster'];
+  MG.runKit = function (save) {
+    const lo = save.loadout, k = save.runKit || (save.runKit = { L: lo.armL, R: lo.armR, m1: MG.RUN_MODS.includes(lo.mod1) ? lo.mod1 : null, m2: MG.RUN_MODS.includes(lo.mod2) ? lo.mod2 : null });
+    ['L', 'R'].forEach(a => { const d = MG.weaponDef(save, k[a]); if (!d || d.kind !== 'weapon' || !(d.custom || save.owned.includes(k[a]))) k[a] = null; });
+    ['m1', 'm2'].forEach(a => { if (!MG.RUN_MODS.includes(k[a]) || !save.owned.includes(k[a])) k[a] = null; });
+    return k;
+  };
   MG.Runner = function (engine, save, onEnd, opts) {
     const stage = clamp((opts && opts.stage) || 0, 0, MG.RUN_STAGES.length - 1), ST = MG.RUN_STAGES[stage];
     let seed = 9173 + stage * 7919; const rnd = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
@@ -82,7 +90,7 @@
     const floorFog = new T.Mesh(new T.PlaneGeometry(3000, 400), new T.MeshBasicMaterial({ color: 0x5a2f7a, transparent: true, opacity: 0.55 })); floorFog.rotation.x = -PI / 2; floorFog.position.y = -14; scene.add(floorFog);
 
     // ---------- the player: the pilot's own mech, shrunk, arms only ----------
-    const lo = Object.assign({}, save.loadout, { shL: null, shR: null, head: null });
+    const kit = MG.runKit(save), lo = Object.assign({}, save.loadout, { armL: kit.L, armR: kit.R, mod1: kit.m1, mod2: kit.m2, shL: null, shR: null, head: null });
     const mech = MG.buildMech(lo, save, { team: 0x35c8ff, unique: true, giant: SCALE }); scene.add(mech.root);
     mech.root.traverse(o => { if (o.isMesh) o.castShadow = true; });
     const st = mech.stats, mods = st.mods;

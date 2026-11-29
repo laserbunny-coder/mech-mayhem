@@ -48,6 +48,7 @@ h1, h2, h3 { font-family: var(--display); margin: 0; text-wrap: balance; }
 #hud.stackmode #vitals { display: none !important; }
 @media (max-width: 560px) { #hud.runmode #feed, #hud.runmode #vitals { margin-top: 54px; } #hud.runmode #feed div:nth-child(n+3) { display: none; } }
 #btn-sound, #btn-controls, #btn-guide, #btn-medals, #btn-save { padding: 7px 10px; white-space: nowrap; }
+.runkit { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 8px 0 12px; } .runkit select { width: 100%; }
 textarea.code { width: 100%; box-sizing: border-box; background: #0a0e12; border: 1px solid var(--line); border-radius: 4px; padding: 8px; color: var(--fg); font: 12px ui-monospace, monospace; resize: vertical; word-break: break-all; user-select: text; -webkit-user-select: text; }
 .medals { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; margin: 0; padding: 0; list-style: none; } .medals li { border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px; font-size: 12.5px; color: var(--muted); background: var(--panel-solid); } .medals li b { display: block; font-size: 14px; color: var(--muted); margin-bottom: 2px; } .medals li.got { border-color: var(--amber); color: var(--fg); background: rgba(255, 180, 40, 0.1); } .medals li.got b { color: var(--amber); } .medals li.got b::before { content: '\2605  '; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }

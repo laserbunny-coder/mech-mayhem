@@ -114,8 +114,8 @@
     function release(a) { const b = a.grab; if (!b) return; a.grab = null; b.held = 0; b.holder = null; b.knock = 9 * a.face; }
     function startMove(f, i) {
       const s = f.arm[i], m = MOVES[s.kind], d = Math.abs(f.foe.x - f.x);
-      // a hammer swung from too far away is thrown instead
-      const thrown = s.kind === 'hammer' && d > 7.5;
+      // nothing is ever thrown in the ring: a hammer is only ever swung
+      const thrown = false;
       f.atk = { i, m, t: 0, done: false, thrown }; s.cd = thrown ? 2.4 : m.cd;
       if (s.kind !== 'jab') Sfx.play('scatter', 0.5);
     }
@@ -173,7 +173,6 @@
         else if (d > 6) {
           ai.mx = toward;
           if (bold && gr >= 0 && d < 17 && b.on) arm(gr);
-          else if (bold && hm >= 0 && d > 8 && r < 0.4) arm(hm);
           else if (f.hasDash && d > 12 && r < 0.4) ai.dash = true;
           else if (r < 0.08) ai.jump = true;
         } else if (d > 2.4) {
