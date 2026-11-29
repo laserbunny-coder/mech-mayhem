@@ -240,7 +240,7 @@
     const pc = [['W A S D', 'Walk'], ['Mouse', 'Look and aim'], ['Left click', 'Fire arm weapons'], ['Right click or F', 'Fire shoulder weapons'], ['Space', 'Jump jets, if fitted'], ['Shift', 'Dash, if a booster is fitted'], ['E', 'Hold to use the saw arm, if fitted'], ['Q', 'Let go of a lock, if a targeter is fitted. It locks on by itself, and a hard pull on the mouse also breaks it'], ['R', 'Super attack. You carry two per battle'], ['B', 'Hold to open the build ring, point the mouse at what you want and let go. A quick tap builds your last pick again'], ['G', 'Next to a wall: put your guns through it. Press again to step back'], ['Esc or P', 'Pause']];
     const mob = [['Left thumb', 'Drag anywhere on the left side to walk'], ['Right thumb', 'Drag anywhere else to look and aim'], ['FIRE', 'Fire arm weapons. Keep dragging on it to aim while firing'], ['ALT', 'Fire shoulder weapons'], ['JUMP', 'Jump jets, if fitted'], ['DASH', 'Dash, if a booster is fitted'], ['SAW', 'Hold to use the saw arm. Shows when one is fitted'], ['LOCK', 'Let go of a lock. Shows while your targeter is locked on'], ['SUPER', 'Super attack. Shows when it is ready. You carry two per battle'], ['BUILD', 'Opens the build ring. Tap the picture of what you want. Shows once you have enough bricks'], ['GUNS', 'Appears next to a wall. Puts your guns through it. Tap again to step back'], ['Pause', 'Top right corner of the screen']];
     const tips = [['Winning', 'Five minutes on the clock. The team that has destroyed the most mechs when it runs out wins. Your squad is blue'], ['Scope', 'Green is far, yellow is closer and hits harder, red is close and hits twice as hard'], ['Kill streak', 'Three kills without being destroyed earns one more super attack'], ['Mines', 'The dot shows the team. Your own team can walk over them. Shooting one sets it off, and the ones beside it'], ['Bricks', 'Knock a building down, then walk over its rubble to pick up bricks for building'], ['Weight', 'Everything you fit adds weight. A heavier mech walks and turns slower']];
-    dialog('<h2>How to play</h2><h3>Controller</h3>' + rows(pad) + '<h3>Computer</h3>' + rows(pc) + '<h3>Phone and tablet</h3>' + rows(mob) + '<h3>Good to know</h3>' + rows(tips) + '<h3>Arcade: Alien run</h3>' + rows([['Run', 'A and D, the left stick, or your left thumb'], ['Aim up and down', 'W and S or the mouse, the right stick, or your right thumb'], ['Jump', 'Space, A on a controller, or JUMP. Jump jets give a second jump in the air'], ['Shoot', 'Left click fires the left arm and right click the right arm. RT and LT on a controller. FIRE on a phone fires both'], ['Dash', 'Shift, B on a controller, or DASH, if a booster is fitted']]) + '<h3>Arcade: Mech Fighter</h3>' + rows([['Move', 'A and D, the left stick, or your left thumb'], ['Hit', 'Left click and right click are your two arms. RT and LT on a controller. FIRE and ALT on a phone'], ['Rush', 'Hold toward the rival and hit: three fast punches'], ['Jump attack', 'Hold up (W) and hit, or hit while in the air'], ['Slam', 'Hold down (S) and hit. It shakes the floor, so jump to dodge one'], ['Block', 'Hold away from the rival and hold a hit button. Stops most of a hit and all stuns, but not the claw'], ['Hammer', 'Up close it smashes and stuns. From far away it is thrown in an arc'], ['Grapple claw', 'Drags the rival to you and crushes them'], ['Saw', 'Hold E, X on a controller, or SAW, until it overheats'], ['Jump and dash', 'Space and Shift, A and B on a controller, or JUMP and DASH']]) + '<div class="row"><button type="button" class="primary" data-act="' + (fromPause ? 'pauseback' : 'close') + '">Back</button></div>');
+    dialog('<h2>How to play</h2><h3>Controller</h3>' + rows(pad) + '<h3>Computer</h3>' + rows(pc) + '<h3>Phone and tablet</h3>' + rows(mob) + '<h3>Good to know</h3>' + rows(tips) + '<h3>Arcade: Alien run</h3>' + rows([['Run', 'A and D, the left stick, or your left thumb'], ['Aim up and down', 'W and S or the mouse, the right stick, or your right thumb'], ['Jump', 'Space, A on a controller, or JUMP. Jump jets give a second jump in the air'], ['Shoot', 'Left click fires the left arm and right click the right arm. RT and LT on a controller. FIRE on a phone fires both'], ['Dash', 'Shift, B on a controller, or DASH, if a booster is fitted']]) + '<h3>Arcade: Mech Fighter</h3>' + rows([['Move', 'A and D, the left stick, or your left thumb'], ['Hit', 'Left click and right click are your two arms. RT and LT on a controller. FIRE and ALT on a phone'], ['Rush', 'Hold toward the rival and hit: three fast punches'], ['Jump attack', 'Hold up (W) and hit, or hit while in the air'], ['Slam', 'Hold down (S) and hit. It shakes the floor, so jump to dodge one'], ['Block', 'Hold away from the rival and hold a hit button. Stops most of a hit and all stuns, but not the claw'], ['Hammer', 'Up close it smashes and stuns. From far away it is thrown in an arc'], ['Grapple claw', 'Drags the rival to you and crushes them'], ['Saw', 'Hold E, X on a controller, or SAW, until it overheats'], ['Jump and dash', 'Space and Shift, A and B on a controller, or JUMP and DASH']]) + '<h3>Arcade: Armory stack</h3>' + rows([['Slide', 'A and D, the left stick, or your left thumb'], ['Turn', 'W or left click, RT on a controller, or TURN'], ['Pull down', 'Hold S, or pull the stick or your thumb down'], ['Drop', 'Space, A on a controller, or DROP']]) + '<div class="row"><button type="button" class="primary" data-act="' + (fromPause ? 'pauseback' : 'close') + '">Back</button></div>');
     $('dialog').classList.add('wide'); $('dialog').scrollTop = 0;
   }
   $('btn-controls').addEventListener('click', () => showControls(false));
@@ -278,7 +278,8 @@
     ['bug', 'Bug hunter', 'Destroy 100 aliens in the arcade.', (r, R) => (R.aliens || 0) >= 100],
     ['hive', 'Exterminator', 'Beat Alien run in the arcade.', (r, R) => r.mode === 'run' && r.win && r.stage === MG.RUN_STAGES.length - 1],
     ['flawless', 'Not a scratch', 'Win a Mech Fighter round without taking any damage.', (r, R) => r.mode === 'fight' && r.flawless],
-    ['champ', 'Ring champion', 'Beat all five rivals in Mech Fighter.', (r, R) => r.mode === 'fight' && r.win && r.stage === MG.FIGHT_RIVALS.length - 1]
+    ['champ', 'Ring champion', 'Beat all five rivals in Mech Fighter.', (r, R) => r.mode === 'fight' && r.win && r.stage === MG.FIGHT_RIVALS.length - 1],
+    ['packer', 'Quartermaster', 'Beat Armory stack in the arcade.', (r, R) => r.mode === 'stack' && r.win]
   ];
   const MEDAL_PAY = 150;
   function recs() { const R = save.records || (save.records = {}); ['battles', 'wins', 'kills', 'bestKills', 'bestDmg', 'bestStreak', 'stuns', 'grabs', 'bestCapture'].forEach(k => { R[k] = R[k] || 0; }); R.stars = R.stars || {}; R.medals = R.medals || []; return R; }
@@ -286,7 +287,7 @@
   // folds one finished battle into the records and returns the names of any medals it earned
   function recordBattle(r) {
     const R = recs();
-    if (r.mode === 'run' || r.mode === 'fight') { if (r.mode === 'run') R.aliens = (R.aliens || 0) + r.aliens; const got = []; MEDALS.forEach(m => { if (['bug', 'hive', 'flawless', 'champ'].includes(m[0]) && !R.medals.includes(m[0]) && m[3](r, R)) { R.medals.push(m[0]); got.push(m[1]); } }); save.credits += got.length * MEDAL_PAY; return got; }
+    if (r.mode === 'run' || r.mode === 'fight' || r.mode === 'stack') { if (r.mode === 'run') R.aliens = (R.aliens || 0) + r.aliens; const got = []; MEDALS.forEach(m => { if (['bug', 'hive', 'flawless', 'champ', 'packer'].includes(m[0]) && !R.medals.includes(m[0]) && m[3](r, R)) { R.medals.push(m[0]); got.push(m[1]); } }); save.credits += got.length * MEDAL_PAY; return got; }
     if (r.forfeit) return [];
     R.battles++; if (r.win) R.wins++; R.kills += r.kills; R.stuns += r.stuns; R.grabs += r.grabs;
     R.bestKills = Math.max(R.bestKills, r.kills); R.bestDmg = Math.max(R.bestDmg, r.dmg); R.bestStreak = Math.max(R.bestStreak, r.streak);
@@ -317,7 +318,7 @@
     if (mode === 'editor') { MG.toast('Save or cancel the part you are building first.'); return; }
     const lo = save.loadout, arms = [lo.armL, lo.armR].filter(id => MG.weaponDef(save, id)).length, rich = save.credits >= MG.RUN_COST;
     const kit = MG.fightKit(save), arm = [['fist', 'Fist'], ['hammer', 'Hammer'], ['grapple', 'Grapple claw']];
-    dialog('<h2>Arcade</h2><p>Two games on the side. Each costs <b>' + MG.RUN_COST + ' credits</b> a go and pays <b>' + MG.RUN_PRIZE.toLocaleString('en-US') + ' credits</b>, but only if you beat the whole game. Lose, and the ' + MG.RUN_COST + ' are gone.</p>' +
+    dialog('<h2>Arcade</h2><p>Three games on the side. Each costs <b>' + MG.RUN_COST + ' credits</b> a go and pays <b>' + MG.RUN_PRIZE.toLocaleString('en-US') + ' credits</b>, but only if you beat the whole game. Lose, and the ' + MG.RUN_COST + ' are gone.</p>' +
       (rich ? '' : '<p class="newmedal">You need ' + MG.RUN_COST + ' credits to play.</p>') +
       '<h3>Alien run</h3><p>Your mech is shrunk down and dropped on an alien world, seen from the side. Run, jump and shoot through three stages on three lives and destroy the hive heart at the end of each. Aliens perch on block towers that you can shoot apart, and there is no time limit. Arm weapons only. Jump jets give a double jump and a booster gives a dash.</p>' +
       (arms ? '' : '<p class="newmedal">Fit a weapon on at least one arm in the hangar first.</p>') +
@@ -326,7 +327,9 @@
       '<p class="diffnote" style="margin-top:0 !important"><b>Left arm</b></p>' + optRow(arm, kit.L, 'fkL') + '<p class="diffnote" style="margin-top:0 !important"><b>Right arm</b></p>' + optRow(arm, kit.R, 'fkR') + '<p class="diffnote" style="margin-top:0 !important"><b>Back</b></p>' + optRow([['on', 'Saw arm'], ['off', 'Nothing']], kit.saw ? 'on' : 'off', 'fkS') +
       '<p>A fist jabs. A hammer smashes and stuns, and is thrown from far away. The claw drags the rival in and crushes them, even through a block. The saw grinds up close.</p>' +
       '<p>Every mech also has four moves, done with a direction and either arm button: <b>toward the rival</b> is a rush of three punches, <b>up</b> is a jump attack, <b>down</b> is a slam, and <b>away</b> is a block.</p>' +
-      '<div class="row"><button type="button" data-act="close">Back</button><button type="button" class="primary" data-act="fightstart"' + (rich ? '' : ' disabled') + '>Play Mech Fighter for ' + MG.FIGHT_COST + '</button></div>');
+      '<div class="row"><button type="button" class="primary" data-act="fightstart"' + (rich ? '' : ' disabled') + '>Play Mech Fighter for ' + MG.FIGHT_COST + '</button></div>' +
+      '<h3>Armory stack</h3><p>Weapons drop into a crate one at a time, each with its own shape. Slide and turn them so they pack tight. A full row ships out. It is one level: pack 20 rows and you win. It is not easy. The weapons are all different sizes, each one is picked completely at random, and you never see which one is coming next. If the crate fills to the top, it is over.</p>' +
+      '<div class="row"><button type="button" data-act="close">Back</button><button type="button" class="primary" data-act="stackstart"' + (rich ? '' : ' disabled') + '>Play Armory stack for ' + MG.STACK_COST + '</button></div>');
     $('dialog').classList.add('wide');
   }
   $('btn-arcade').addEventListener('click', arcadeDialog);
@@ -347,6 +350,14 @@
     const btns = r.win && !last ? '<button type="button" data-act="hangar">Give up</button><button type="button" class="primary" data-act="fightnext" data-d="' + (r.stage + 1) + '">Next fight</button>'
       : '<button type="button" data-act="hangar"' + (r.win ? ' class="primary"' : '') + '>Back to hangar</button>' + (r.win ? '' : '<button type="button" class="primary" data-act="fightagain"' + (save.credits >= MG.FIGHT_COST ? '' : ' disabled') + '>Play again for ' + MG.FIGHT_COST + '</button>');
     dialog('<h2>' + title + '</h2>' + newMedals.map(m => '<p class="newmedal">New medal: ' + m + '. +' + MEDAL_PAY + ' credits</p>').join('') + '<p>' + note + '</p><dl class="stats">' + cell('Rounds', r.rounds[0] + ' to ' + r.rounds[1]) + cell('Damage dealt', r.dmg.toLocaleString('en-US')) + cell('Rivals beaten', (r.stage + (r.win ? 1 : 0)) + ' of ' + n) + cell('Credits won', '+' + r.credits) + '</dl><div class="row">' + btns + '</div>');
+  }
+  function startStack() { if (save.credits < MG.STACK_COST) return; save.credits -= MG.STACK_COST; MG.persist(save); startBattle(false, { mode: 'stack' }); }
+  function onStackEnd(r) {
+    save.credits += r.credits; const newMedals = recordBattle(r); MG.persist(save);
+    const cell = (k, v) => '<div class="stat"><dt>' + k + '</dt><dd class="num">' + v + '</dd></div>';
+    dialog('<h2>' + (r.forfeit ? 'Walked away' : r.win ? 'Crate packed' : 'The crate is full') + '</h2>' + newMedals.map(m => '<p class="newmedal">New medal: ' + m + '. +' + MEDAL_PAY + ' credits</p>').join('') +
+      '<p>' + (r.win ? 'You packed all ' + r.goal + ' rows. The prize is yours.' : 'You packed ' + r.rows + ' of ' + r.goal + ' rows. The ' + MG.STACK_COST + ' credits you paid are gone.') + '</p><dl class="stats">' + cell('Rows packed', r.rows) + cell('Weapons placed', r.placed) + cell('Time', Math.floor(r.time / 60) + ':' + String(r.time % 60).padStart(2, '0')) + cell('Credits won', '+' + r.credits) + '</dl><div class="row">' +
+      '<button type="button" data-act="hangar"' + (r.win ? ' class="primary"' : '') + '>Back to hangar</button>' + (r.win ? '' : '<button type="button" class="primary" data-act="stackagain"' + (save.credits >= MG.STACK_COST ? '' : ' disabled') + '>Play again for ' + MG.STACK_COST + '</button>') + '</div>');
   }
   function onRunEnd(r) {
     save.credits += r.credits; const newMedals = recordBattle(r); MG.persist(save);
@@ -476,6 +487,8 @@
     else if (a === 'hangar') { closeDialog(); endBattle(); }
     else if (a === 'runstart') startRun(0, 3);
     else if (a === 'fightstart') startFight(0);
+    else if (a === 'stackstart') startStack();
+    else if (a === 'stackagain') { closeDialog(); endBattle(); startStack(); }
     else if (a === 'fkL' || a === 'fkR' || a === 'fkS') { const k = MG.fightKit(save), top = $('dialog').scrollTop; if (a === 'fkS') k.saw = b.dataset.d === 'on'; else k[a === 'fkL' ? 'L' : 'R'] = b.dataset.d; MG.persist(save); arcadeDialog(); $('dialog').scrollTop = top; }
     else if (a === 'fightnext') { const st = +b.dataset.d; closeDialog(); endBattle(); startFight(st); }
     else if (a === 'fightagain') { closeDialog(); endBattle(); startFight(0); }
@@ -493,8 +506,8 @@
     closeDialog(); MG.Sfx.init(); if (MG.Sfx.ctx && MG.Sfx.ctx.state === 'suspended') MG.Sfx.ctx.resume();
     Object.assign(MG.input, { mx: 0, mz: 0, lookX: 0, lookY: 0, fire1: false, fire2: false, boost: false, jump: false, saw: false, lock: false, super: false, build: false, buildNext: false, attach: false, build: false, buildNext: false, attach: false });
     keys.clear();
-    $('hud').classList.remove('runmode', 'fightmode');
-    battle = opts && opts.mode === 'run' ? MG.Runner(engine, save, onBattleEnd, opts) : opts && opts.mode === 'fight' ? MG.Fighter(engine, save, onBattleEnd, opts) : MG.Battle(engine, save, onBattleEnd, opts);
+    $('hud').classList.remove('runmode', 'fightmode', 'stackmode'); $('btn-fire').textContent = 'FIRE'; $('btn-jump').textContent = 'JUMP';
+    battle = opts && opts.mode === 'run' ? MG.Runner(engine, save, onBattleEnd, opts) : opts && opts.mode === 'fight' ? MG.Fighter(engine, save, onBattleEnd, opts) : opts && opts.mode === 'stack' ? MG.Stack(engine, save, onBattleEnd, opts) : MG.Battle(engine, save, onBattleEnd, opts);
     mode = 'battle'; paused = false; $('menu').hidden = true; $('hud').hidden = false; setOffsets(); grab();
     MG.Sfx.startMusic(!/carrier|ship/.test((opts && opts.level && opts.level.map) || save.map));
     if (withGuide === true || (!save.guided && !opts)) startGuide(); else stopGuide(false);
@@ -581,6 +594,7 @@
     if (document.pointerLockElement) document.exitPointerLock();
     if (r.mode === 'run') { onRunEnd(r); return; }
     if (r.mode === 'fight') { onFightEnd(r); return; }
+    if (r.mode === 'stack') { onStackEnd(r); return; }
     save.credits += r.credits; save.battles++; if (r.win && r.mode !== 'campaign') save.wins++;
     const L = r.level, last = L && L.n === MG.CAMPAIGN.length - 1, firstClear = L && r.win && (save.campaign || 0) <= L.n;
     if (firstClear) save.campaign = L.n + 1;
@@ -757,5 +771,5 @@
   }
   window.addEventListener('resize', setOffsets);
   rebuildHangarMech(); setOffsets(); render(); requestAnimationFrame(frame);
-  MG.app = { save, wheelDialog, startRun, startFight, arcadeDialog, get bossPick() { return bossPick; }, get battle() { return battle; }, get mode() { return mode; }, startBattle, render, commit };
+  MG.app = { save, wheelDialog, startRun, startFight, startStack, arcadeDialog, get bossPick() { return bossPick; }, get battle() { return battle; }, get mode() { return mode; }, startBattle, render, commit };
 })(window.MG);
