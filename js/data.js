@@ -28,6 +28,7 @@ window.MG = window.MG || {};
   add('weapon', 'maul', { name: 'Maul 120 cannon', desc: 'Slow heavy shell that explodes on impact.', weight: 9, fire: 'shell', dmg: 165, splash: 7.5, interval: 1.6, speed: 170, spread: 0.004, range: 460, price: 700 });
   add('weapon', 'nova', { name: 'Nova plasma thrower', desc: 'Slow glowing orbs that hit very hard.', weight: 8, fire: 'plasma', dmg: 200, splash: 5, interval: 1.25, speed: 80, spread: 0.006, range: 300, price: 1300 });
   add('weapon', 'grapple', { name: 'Grapple claw', desc: 'Fires a claw on a cable. Grab an enemy up to 110 m away, drag it right up to you and crush it for as long as the claw holds on.', weight: 6, fire: 'grapple', dmg: 110, interval: 5, hold: 3.5, pull: 38, range: 110, price: 1100 });
+  add('fist', 'fist', { name: 'Fist', desc: 'A plain metal fist for the Mech Fighter ring.', weight: 0, fire: 'fist', dmg: 0, interval: 1, range: 0, spread: 0 });
   add('weapon', 'hammer', { name: 'Hammer arm', desc: 'Up close it smashes, and it knocks buildings down far faster than guns do. At range it is thrown in a high arc, and a hit stuns the enemy so it cannot fire for three seconds.', weight: 8, fire: 'hammer', dmg: 200, bld: 6, stun: 3, interval: 2.2, speed: 75, g: 40, range: 130, price: 1200 });
   add('weapon', 'javelin', { name: 'Javelin railgun', desc: 'One instant shot across the whole arena. Long recharge.', weight: 11, fire: 'rail', dmg: 400, interval: 3.4, range: 650, price: 1600 });
 

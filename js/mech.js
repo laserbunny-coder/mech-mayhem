@@ -337,6 +337,12 @@
         mz(0, y, 3.4);
         break;
       }
+      case 'fist':
+        // a forearm with a big blocky fist
+        cb(g, m.paint, 0.9, 0.9, 1.7, 0, y, 0.5, 0.14); cyl(g, m.dark, 0.36, 0.5, 0, y, 1.55, 'z');
+        cb(g, m.steel, 1.25, 1.25, 1.1, 0, y, 2.3, 0.22); cb(g, m.paint2, 1.35, 0.3, 0.9, 0, y + 0.5, 2.3, 0.06);
+        mz(0, y, 2.9);
+        break;
       case 'hammer':
         // a long shaft with a great block of a head
         cb(g, m.paint, 1.0, 1.0, 1.6, 0, y, 0.1, 0.16);
