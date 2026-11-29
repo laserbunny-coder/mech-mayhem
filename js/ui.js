@@ -319,7 +319,7 @@
     const kit = MG.fightKit(save), arm = [['fist', 'Fist'], ['hammer', 'Hammer'], ['grapple', 'Grapple claw']];
     dialog('<h2>Arcade</h2><p>Two games on the side. Each costs <b>' + MG.RUN_COST + ' credits</b> a go and pays <b>' + MG.RUN_PRIZE.toLocaleString('en-US') + ' credits</b>, but only if you beat the whole game. Lose, and the ' + MG.RUN_COST + ' are gone.</p>' +
       (rich ? '' : '<p class="newmedal">You need ' + MG.RUN_COST + ' credits to play.</p>') +
-      '<h3>Alien run</h3><p>Your mech is shrunk down and dropped on an alien world, seen from the side. Run, jump and shoot through three stages on three lives and destroy the hive heart at the end of each. Arm weapons only. Jump jets give a double jump and a booster gives a dash.</p>' +
+      '<h3>Alien run</h3><p>Your mech is shrunk down and dropped on an alien world, seen from the side. Run, jump and shoot through three stages on three lives and destroy the hive heart at the end of each. Aliens perch on block towers that you can shoot apart, and there is no time limit. Arm weapons only. Jump jets give a double jump and a booster gives a dash.</p>' +
       (arms ? '' : '<p class="newmedal">Fit a weapon on at least one arm in the hangar first.</p>') +
       '<div class="row"><button type="button" class="primary" data-act="runstart"' + (rich && arms ? '' : ' disabled') + '>Play Alien run for ' + MG.RUN_COST + '</button></div>' +
       '<h3>Mech Fighter</h3><p>One on one in the ring, no guns. Beat five rivals in a row, each one first to two rounds. Pick your melee weapons here. They are free in the ring.</p>' +

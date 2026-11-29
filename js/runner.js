@@ -33,6 +33,18 @@
       const cap = new T.Mesh(new T.BoxGeometry(x1 - x0 + 0.3, 0.35, ledge ? 7.3 : 16.3), mossM); cap.position.set((x0 + x1) / 2, top - 0.1, 0); cap.receiveShadow = true; scene.add(cap);
       const s = { x0, x1, y0, y1: top }; solids.push(s); return s;
     }
+    // towers and walls are stacks of blocks that can be shot apart; whatever rests on a broken block falls
+    const BS = 2.4, blocks = [], blockG = new T.BoxGeometry(BS - 0.1, BS - 0.1, 6.4), blockMs = [0x3f6b6a, 0x35595c, 0x4a7a72].map(c => new T.MeshStandardMaterial({ color: c, roughness: 0.85, envMapIntensity: 0.3 }));
+    function block(bx, by) { const m = new T.Mesh(blockG, blockMs[(blocks.length * 7 + Math.round(by)) % 3]); m.position.set(bx + BS / 2, by + BS / 2, 0); m.castShadow = m.receiveShadow = true; scene.add(m); const b = { x0: bx, x1: bx + BS, y0: by, y1: by + BS, hp: 120 + stage * 40, m, block: true, vy: 0, flash: 0 }; solids.push(b); blocks.push(b); return b; }
+    function tower(tx, base, w, h) { let top = null; for (let i = 0; i < w; i++) for (let j = 0; j < h; j++) { const b = block(tx + i * BS, base + j * BS); if (i === 0 && j === h - 1) top = b; } return top; }
+    function breakBlock(b) {
+      if (b.dead) return; b.dead = true; solids.splice(solids.indexOf(b), 1); blocks.splice(blocks.indexOf(b), 1); scene.remove(b.m);
+      tv.set((b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2, 1); fx.spark(tv, 0x9fe0d0, 6); fx.smoke(tv, 1.6, 0x4a6a66); Sfx.play('hit', 0.5);
+      for (const o of blocks) if (o.x0 < b.x1 - 0.1 && o.x1 > b.x0 + 0.1 && o.y0 >= b.y1 - 0.1) o.fall = true;
+    }
+    function hitBlock(b, dmg) { if (!b || !b.block || b.dead) return; b.hp -= dmg; b.flash = 0.08; b.m.scale.setScalar(0.93); if (b.hp <= 0) breakBlock(b); }
+    const solidAt = (px, py) => { for (const s of solids) if (px > s.x0 && px < s.x1 && py > s.y0 && py < s.y1) return s; return null; };
+    function support(px, py) { let best = null; for (const s of solids) if (px >= s.x0 - 0.3 && px <= s.x1 + 0.3 && s.y1 <= py + 0.6 && (!best || s.y1 > best.y1)) best = s; return best; }
     const spawns = [];
     let x = -30, gy = 0;
     slab(x, 44, 0); x = 44;
@@ -42,14 +54,25 @@
       x += gap; gy = clamp(gy + (gap > 6 && step > 0 ? 0 : step), 0, 9);
       const s = slab(x, x + len, gy); checkpoints.push(x + 4);
       // a ledge to climb on, sometimes
-      if (rnd() < 0.55) { const lw = 8 + rnd() * 6, lx = x + 5 + rnd() * (len - lw - 10), ly = gy + 5.2 + rnd() * 1.5; const l = slab(lx, lx + lw, ly, true); if (rnd() < 0.6) spawns.push({ k: 'spitter', x: lx + lw / 2, s: l }); }
+      let lx0 = 1e9, lx1 = -1e9; const first = spawns.length;
+      if (rnd() < 0.45) { const lw = 8 + rnd() * 6, lx = x + 5 + rnd() * (len - lw - 10), ly = gy + 5.2 + rnd() * 1.5; const l = slab(lx, lx + lw, ly, true); lx0 = lx; lx1 = lx + lw; if (rnd() < 0.6) spawns.push({ k: 'spitter', x: lx + lw / 2, s: l }); }
       const n = 2 + Math.floor(rnd() * (2 + stage));
       for (let i = 0; i < n; i++) spawns.push({ k: rnd() < 0.72 - stage * 0.08 ? 'crawler' : 'spitter', x: x + 6 + rnd() * (len - 10), s });
-      if (stage > 0 && rnd() < 0.3 + stage * 0.2) spawns.push({ k: 'flyer', x: x + len / 2, y: gy + 11 + rnd() * 4 });
+      if (stage > 0 && rnd() < 0.3 + stage * 0.2) spawns.push({ k: 'flyer', x: x + len / 2, y: gy + 13 + rnd() * 4 });
+      // a watchtower with a spitter on top, or a low wall, and sometimes a pod beside it that blows up
+      if (len > 30) {
+        const w = rnd() < 0.4 ? 1 : 2, h = 2 + Math.floor(rnd() * (2 + Math.min(2, stage + 1))), tx = x + 12 + Math.floor(rnd() * (len - 22 - w * BS));
+        if (tx + w * BS + 1 < lx0 || tx - 1 > lx1) {
+          for (let i = first; i < spawns.length; i++) { const sp = spawns[i]; if (sp.s === s && sp.x > tx - 1.6 && sp.x < tx + w * BS + 1.6) sp.x = tx - 3 - rnd() * 3; }
+          const top = tower(tx, gy, w, h); spawns.push({ k: 'spitter', x: tx + w * BS / 2, s: top });
+          if (rnd() < 0.55) spawns.push({ k: 'pod', x: tx + (rnd() < 0.5 ? -1.5 : w * BS + 1.5), s });
+        }
+      }
       x += len;
     }
     x += 5; const arena = slab(x, x + 86, 0); checkpoints.push(x + 4); slab(x + 86, x + 130, 40);
     const heartX = x + 66, endX = x + 84;
+    tower(heartX - 20, 0, 2, 3); spawns.push({ k: 'pod', x: heartX - 22, s: arena });
     // scenery behind the path: spires, glowing pods and two moons
     const spireM = new T.MeshStandardMaterial({ color: 0x3a2350, roughness: 1 }), farM = new T.MeshBasicMaterial({ color: 0x1f0f2c, fog: true }), podM = new T.MeshBasicMaterial({ color: 0x7dffb0 });
     for (let i = 0; i < 70; i++) { const h = 14 + rnd() * 40, m = new T.Mesh(new T.ConeGeometry(3 + rnd() * 5, h, 5), i % 2 ? spireM : farM); m.position.set(-40 + rnd() * (endX + 120), h / 2 - 12, -(i % 2 ? 22 + rnd() * 20 : 60 + rnd() * 70)); m.rotation.z = (rnd() - 0.5) * 0.25; scene.add(m); }
@@ -68,7 +91,7 @@
     const reticle = new T.Mesh(new T.RingGeometry(0.42, 0.56, 20), new T.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.85, depthTest: false })); reticle.renderOrder = 20; scene.add(reticle);
 
     // ---------- aliens ----------
-    const skin = [0x58c44a, 0xc4a23a, 0xb44ac4].map(c => new T.MeshStandardMaterial({ color: c, roughness: 0.6, emissive: 0x000000 })), eyeM = new T.MeshBasicMaterial({ color: 0xfff27a }), darkM = new T.MeshStandardMaterial({ color: 0x1d1426, roughness: 0.8 }), heartM = new T.MeshStandardMaterial({ color: 0xd8344a, roughness: 0.4, emissive: 0x5a0a16 });
+    const skin = [0x58c44a, 0xc4a23a, 0xb44ac4].map(c => new T.MeshStandardMaterial({ color: c, roughness: 0.6, emissive: 0x000000 })), eyeM = new T.MeshBasicMaterial({ color: 0xfff27a }), darkM = new T.MeshStandardMaterial({ color: 0x1d1426, roughness: 0.8 }), heartM = new T.MeshStandardMaterial({ color: 0xd8344a, roughness: 0.4, emissive: 0x5a0a16 }), podSkin = new T.MeshStandardMaterial({ color: 0xff8a2a, roughness: 0.4, emissive: 0xa03400 });
     const G = { ball: new T.SphereGeometry(1, 12, 9), leg: new T.BoxGeometry(0.22, 1.3, 0.22), cone: new T.ConeGeometry(0.9, 3.2, 8), wing: new T.BoxGeometry(2.2, 0.12, 1.1), spike: new T.ConeGeometry(0.7, 4, 6) };
     const part = (g, geo, mat, px, py, pz, sx, sy, sz) => { const m = new T.Mesh(geo, mat); m.position.set(px, py, pz); if (sx) m.scale.set(sx, sy, sz); m.castShadow = true; g.add(m); return m; };
     function addAlien(k, ax, ay, s) {
@@ -76,6 +99,7 @@
       if (k === 'crawler') { a.hp = 240 + stage * 110; a.r = 1.3; a.cy = 0.9; part(g, G.ball, skin[0], 0, 0.9, 0, 1.5, 0.8, 1.1); a.legs = []; for (let i = 0; i < 6; i++) a.legs.push(part(g, G.leg, darkM, (i % 3 - 1) * 0.9, 0.5, i < 3 ? 0.9 : -0.9)); part(g, G.ball, eyeM, 1.2, 1.2, 0.4, 0.2, 0.2, 0.2); part(g, G.ball, eyeM, 1.2, 1.2, -0.4, 0.2, 0.2, 0.2); }
       else if (k === 'spitter') { a.hp = 360 + stage * 140; a.r = 1.4; a.cy = 2.2; part(g, G.cone, skin[1], 0, 1.6, 0); a.head = part(g, G.ball, skin[1], 0, 3.3, 0, 1, 0.9, 1); part(g, G.ball, eyeM, 0.8, 3.5, 0, 0.3, 0.3, 0.3); part(g, G.ball, darkM, 0, 0.3, 0, 1.3, 0.35, 1.3); }
       else if (k === 'flyer') { a.hp = 180 + stage * 80; a.r = 1.2; a.cy = 0; a.base = ay; part(g, G.ball, skin[2], 0, 0, 0, 1.1, 0.8, 0.9); a.wings = [part(g, G.wing, darkM, 0, 0.3, 1.2), part(g, G.wing, darkM, 0, 0.3, -1.2)]; part(g, G.ball, eyeM, 0.9, 0.2, 0, 0.25, 0.25, 0.25); }
+      else if (k === 'pod') { a.hp = 30; a.r = 1.1; a.cy = 1.1; a.pod = true; part(g, G.ball, podSkin, 0, 1.1, 0, 1.05, 1.3, 1.05); part(g, G.ball, darkM, 0, 0.2, 0, 1.2, 0.3, 1.2); }
       else { a.hp = a.maxHp = 8000 + stage * 4000; a.r = 5.5; a.cy = 6; a.boss = true; part(g, G.ball, darkM, 0, 0.8, 0, 8, 1.6, 6); a.core = part(g, G.ball, heartM, 0, 6, 0, 5, 5, 5); for (let i = 0; i < 7; i++) { const an = i / 7 * PI * 2, sp = part(g, G.spike, darkM, Math.cos(an) * 5.4, 6 + Math.sin(an) * 5.4, 0); sp.rotation.z = an - PI / 2; } }
       g.position.set(ax, ay, 0); scene.add(g); aliens.push(a); return a;
     }
@@ -87,42 +111,42 @@
     // ---------- shooting ----------
     const tracerG = new T.BoxGeometry(1.6, 0.12, 0.12), ballG = new T.SphereGeometry(0.35, 8, 6), rocketG = new T.CylinderGeometry(0.12, 0.12, 1.1, 6); rocketG.rotateZ(PI / 2);
     const tracerM = new T.MeshBasicMaterial({ color: 0xffd27a }), shellM = new T.MeshBasicMaterial({ color: 0x2a2a2a }), plasmaM = new T.MeshBasicMaterial({ color: 0x7dffb0 }), rocketM = new T.MeshBasicMaterial({ color: 0xf2f2f2 }), hamM = new T.MeshStandardMaterial({ color: 0x555a60, roughness: 0.5, metalness: 0.5 });
-    const inSolid = (px, py) => { for (const s of solids) if (px > s.x0 && px < s.x1 && py > s.y0 && py < s.y1) return true; return false; };
+    const inSolid = (px, py) => !!solidAt(px, py);
     function hurt(a, dmg, stun) {
       if (a.dead) return; a.hp -= dmg; a.punch = 1; P.dmg += dmg; if (stun && !a.boss) a.stun = stun;
       if (a.hp <= 0) {
-        a.dead = true; scene.remove(a.g); P.kills++; tv.set(a.x, a.y + a.cy, 0); fx.explosion(tv, a.boss ? 14 : 3); fx.spark(tv, 0x9dff5a, a.boss ? 30 : 8); Sfx.play('boom', a.boss ? 1 : 0.5);
+        a.dead = true; scene.remove(a.g); if (a.pod) { blast(a.x, a.y + 1.1, 6.5, 650); if (P.alive && Math.hypot(P.x - a.x, P.y + P.h / 2 - a.y - 1) < 6.5) hitPlayer(220); shake = 1; return; } P.kills++; tv.set(a.x, a.y + a.cy, 0); fx.explosion(tv, a.boss ? 14 : 3); fx.spark(tv, 0x9dff5a, a.boss ? 30 : 8); Sfx.play('boom', a.boss ? 1 : 0.5);
         if (!a.boss && Math.random() < 0.16) { const m = new T.Mesh(orbG, new T.MeshBasicMaterial({ color: 0x4dd0ff })); m.position.set(a.x, a.y + 1.2, 0); scene.add(m); pickups.push({ m, x: a.x, y: a.y + 1.2 }); }
       }
     }
     // first alien or wall along a ray; returns the distance
     function ray(ox, oy, dx, dy, max, each) {
-      let best = max, hit = null;
-      for (let d = 0; d < max; d += 0.8) if (inSolid(ox + dx * d, oy + dy * d)) { best = d; break; }
+      let best = max, hit = null, wall = null;
+      for (let d = 0; d < max; d += 0.8) { const w = solidAt(ox + dx * d, oy + dy * d); if (w) { best = d; wall = w; break; } }
       for (const a of aliens) {
         if (a.dead) continue; const lx = a.x - ox, ly = a.y + a.cy - oy, t = lx * dx + ly * dy; if (t < 0 || t > best) continue;
-        if (Math.hypot(lx - dx * t, ly - dy * t) < a.r + 0.3) { if (each) each(a); else { best = t; hit = a; } }
+        if (Math.hypot(lx - dx * t, ly - dy * t) < a.r + 0.3) { if (each) each(a); else { best = t; hit = a; wall = null; } }
       }
-      return { t: best, hit };
+      return { t: best, hit, wall };
     }
-    function blast(bx, by, r, dmg, stun) { for (const a of aliens) if (!a.dead && Math.hypot(a.x - bx, a.y + a.cy - by) < r + a.r) hurt(a, dmg, stun); tv.set(bx, by, 0); fx.explosion(tv, r * 0.8); Sfx.play('boom', 0.45); }
+    function blast(bx, by, r, dmg, stun) { for (const b of blocks.slice()) if (Math.hypot((b.x0 + b.x1) / 2 - bx, (b.y0 + b.y1) / 2 - by) < r + 1.2) hitBlock(b, dmg * (stun ? 3 : 1)); for (const a of aliens) if (!a.dead && Math.hypot(a.x - bx, a.y + a.cy - by) < r + a.r) hurt(a, dmg, stun); tv.set(bx, by, 0); fx.explosion(tv, r * 0.8); Sfx.play('boom', 0.45); }
     function fire(w, dt) {
       const d = w.def, k = d.fire, dx = Math.cos(P.aim) * P.face, dy = Math.sin(P.aim);
       muz.copy(w.muzzles[w.mi++ % w.muzzles.length]); w.pivot.localToWorld(muz); const ox = muz.x, oy = muz.y; muz.z *= 0.4;
       const proj = (mesh, sp, extra, spread) => { const an = Math.atan2(dy, dx) + (spread ? (Math.random() - 0.5) * spread : 0); mesh.position.copy(muz); mesh.rotation.z = an; scene.add(mesh); shots.push(Object.assign({ m: mesh, x: ox, y: oy, vx: Math.cos(an) * sp, vy: Math.sin(an) * sp, life: 2.2, dmg: d.dmg, r: 0.3 }, extra || {})); };
       w.kick = 1;
       if (k === 'flame') {
-        w.kick = 0.15; const r = ray(ox, oy, dx, dy, 17, a => hurt(a, d.dmg * 0.8 * dt));
+        w.kick = 0.15; const r = ray(ox, oy, dx, dy, 17, a => hurt(a, d.dmg * 0.8 * dt)); hitBlock(r.wall, d.dmg * 0.8 * dt);
         for (let i = 0; i < 2; i++) { tv2.set(dx * 34 + (Math.random() - 0.5) * 6, dy * 34 + (Math.random() - 0.5) * 6 + 2, 0); fx.spawn(muz, Math.random() < 0.4 ? 0xfff0a0 : 0xff7a1e, 0.8, Math.max(0.1, r.t / 34), { vel: tv2, grow: 6, alpha: 0.6 }); }
         Sfx.play('flame', 0.8); return;
       }
       if (k === 'beam' || k === 'rail') {
         const max = k === 'rail' ? 90 : 46, r = k === 'rail' ? ray(ox, oy, dx, dy, max, a => hurt(a, d.dmg)) : ray(ox, oy, dx, dy, max);
-        if (r.hit) hurt(r.hit, d.dmg); tv.set(ox + dx * r.t, oy + dy * r.t, 0); fx.beam(muz, tv, k === 'rail' ? 0xbfe9ff : 0x6affc0, k === 'rail' ? 0.5 : 0.14, k === 'rail' ? 0.3 : 0.07); fx.spark(tv, 0xffe0a0, 1); Sfx.play(k, 0.8); return;
+        if (r.hit) hurt(r.hit, d.dmg); hitBlock(r.wall, d.dmg); tv.set(ox + dx * r.t, oy + dy * r.t, 0); fx.beam(muz, tv, k === 'rail' ? 0xbfe9ff : 0x6affc0, k === 'rail' ? 0.5 : 0.14, k === 'rail' ? 0.3 : 0.07); fx.spark(tv, 0xffe0a0, 1); Sfx.play(k, 0.8); return;
       }
       if (k === 'grapple') {
         const r = ray(ox, oy, dx, dy, 44); tv.set(ox + dx * r.t, oy + dy * r.t, 0); fx.beam(muz, tv, 0xc8d2dc, 0.2, 0.18);
-        if (r.hit) { hurt(r.hit, 240, 1.2); if (!r.hit.boss && !r.hit.dead) { r.hit.x = P.x + P.face * 3.5; if (r.hit.k !== 'flyer') r.hit.y = P.y; } }
+        if (r.hit) { hurt(r.hit, 240, 1.2); if (!r.hit.boss && !r.hit.dead) { r.hit.x = P.x + P.face * 3.5; if (r.hit.k !== 'flyer') { r.hit.y = P.y; r.hit.s = support(r.hit.x, P.y + 0.2) || r.hit.s; } } } else hitBlock(r.wall, 240);
         Sfx.play('scatter', 0.8); return;
       }
       if (k === 'scatter') { for (let i = 0; i < d.pellets; i++) proj(new T.Mesh(tracerG, tracerM), 80, { life: 0.5 }, 0.3); fx.muzzle(muz, 0xffd27a, 2.4); Sfx.play('scatter', 0.9); return; }
@@ -144,6 +168,7 @@
     $('bossbar').hidden = true; $('boss-name').textContent = 'Hive heart'; $('bossbar').className = '';
     function feed(text, cls) { const f = $('feed'), d = document.createElement('div'); d.textContent = text; d.className = cls || ''; f.prepend(d); while (f.children.length > 4) f.lastChild.remove(); setTimeout(() => d.remove(), 6000); }
     feed(engine.touch ? 'Left thumb runs, right thumb aims up and down. JUMP jumps, FIRE shoots both arms.' : 'A and D run, W and S or the mouse aim up and down, Space jumps. Left click fires the left arm, right click the right arm.', 'ally');
+    feed('Shoot the blocks to bring towers down. Orange pods blow up.', '');
 
     let time = 0, over = false, hudT = 0, shake = 0, camX = P.x;
     function finish(win, forfeit) {
@@ -210,15 +235,22 @@
         const a = aliens[i]; if (a.dead) { aliens.splice(i, 1); continue; }
         a.punch = Math.max(0, a.punch - dt * 6); a.g.scale.setScalar(1 + a.punch * 0.14);
         const dx = pcx - a.x, near = Math.abs(dx) < 62 && P.alive; a.t += dt;
+        // anything standing on a block falls when the block goes
+        if (a.s && !a.boss) {
+          if (a.s.dead) a.s = support(a.x, a.y);
+          if (!a.s) { a.vy -= GRAV * dt; a.y += a.vy * dt; a.g.position.set(a.x, a.y, 0); if (a.y < -25) { a.dead = true; scene.remove(a.g); if (!a.pod) P.kills++; } continue; }
+          if (a.y > a.s.y1 + 0.01) { a.vy -= GRAV * dt; a.y = Math.max(a.s.y1, a.y + a.vy * dt); } else { a.y = a.s.y1; a.vy = 0; }
+        }
         if (a.stun > 0) { a.stun -= dt; a.g.rotation.z = Math.sin(a.t * 30) * 0.12; a.g.position.set(a.x, a.y, 0); continue; } a.g.rotation.z = 0;
         if (a.k === 'crawler') {
           if (near) a.dir = dx > 0 ? 1 : -1;
-          const nx = a.x + a.dir * (7 + stage * 1.5) * dt * (near ? 1 : 0.4); if (nx > a.s.x0 + 1 && nx < a.s.x1 - 1) a.x = nx; else if (!near) a.dir = -a.dir;
-          a.y = a.s.y1; a.g.rotation.y = a.dir > 0 ? 0 : PI; a.legs.forEach((l, n) => { l.rotation.z = Math.sin(a.t * 14 + n * 2) * 0.5; });
+          const nx = a.x + a.dir * (7 + stage * 1.5) * dt * (near ? 1 : 0.4); if (nx > a.s.x0 + 1 && nx < a.s.x1 - 1 && !solidAt(nx + a.dir * a.r, a.y + 0.7)) a.x = nx; else if (!near) a.dir = -a.dir;
+          a.g.rotation.y = a.dir > 0 ? 0 : PI; a.legs.forEach((l, n) => { l.rotation.z = Math.sin(a.t * 14 + n * 2) * 0.5; });
           if (P.alive && Math.abs(dx) < a.r + P.hw && P.y < a.y + 2.2 && P.y + P.h > a.y) hitPlayer((170 + stage * 40) * dt);
         } else if (a.k === 'spitter') {
           a.g.rotation.y = dx > 0 ? 0 : PI; a.head.position.y = 3.3 + Math.sin(a.t * 3) * 0.15; a.cd -= dt;
           if (near && a.cd <= 0) { a.cd = 2.4 - stage * 0.3 + Math.random(); spit(a.x, a.y + 3.4, pcx, pcy, 15 + stage * 3); Sfx.play('plasma', 0.4); }
+        } else if (a.k === 'pod') { a.g.scale.y = 1 + Math.sin(a.t * 5) * 0.07;
         } else if (a.k === 'flyer') {
           a.wings.forEach((w, n) => { w.rotation.x = Math.sin(a.t * 18) * 0.7 * (n ? -1 : 1); }); a.g.rotation.y = dx > 0 ? 0 : PI;
           if (near) { a.cd -= dt; if (a.cd <= 0 && !a.dive) { a.dive = 1.5; a.cd = 3 + Math.random() * 2; } }
@@ -237,13 +269,26 @@
         if (s.seek) { let best = 40, tg = null; for (const a of aliens) { if (a.dead) continue; const d = Math.hypot(a.x - s.x, a.y + a.cy - s.y); if (d < best && (a.x - s.x) * s.vx > -4) { best = d; tg = a; } } if (tg) { const sp = Math.hypot(s.vx, s.vy), an = Math.atan2(s.vy, s.vx), want = Math.atan2(tg.y + tg.cy - s.y, tg.x - s.x); let da = want - an; while (da > PI) da -= 2 * PI; while (da < -PI) da += 2 * PI; const na = an + clamp(da, -dt * 5, dt * 5); s.vx = Math.cos(na) * sp; s.vy = Math.sin(na) * sp; s.m.rotation.z = na; } }
         s.x += s.vx * dt; s.y += s.vy * dt; s.m.position.x = s.x; s.m.position.y = s.y; if (s.spin) s.m.rotation.z += s.spin * dt;
         if (s.smoke && Math.random() < dt * 30) fx.smoke(s.m.position, 0.7, 0xbbbbbb);
-        let gone = s.life <= 0 || inSolid(s.x, s.y), hitA = null;
+        const wall = solidAt(s.x, s.y); let gone = s.life <= 0 || !!wall, hitA = null;
         if (s.foe) { if (P.alive && Math.abs(s.x - P.x) < P.hw + s.r && s.y > P.y && s.y < P.y + P.h) { hitPlayer(s.dmg); gone = true; fx.spark(s.m.position, 0x9dff5a, 4); } }
         else for (const a of aliens) if (!a.dead && Math.hypot(a.x - s.x, a.y + a.cy - s.y) < a.r + s.r) { hitA = a; gone = true; break; }
         if (gone) {
-          if (s.splash && !s.foe) blast(s.x, s.y, s.splash, s.dmg, s.stun); else if (hitA) { hurt(hitA, s.dmg, s.stun); fx.spark(s.m.position, 0xffe0a0, 1); }
+          if (s.splash && !s.foe) blast(s.x, s.y, s.splash, s.dmg, s.stun); else if (hitA) { hurt(hitA, s.dmg, s.stun); fx.spark(s.m.position, 0xffe0a0, 1); } else if (wall && !s.foe) { hitBlock(wall, s.dmg); fx.spark(s.m.position, 0x9fe0d0, 1); }
           scene.remove(s.m); shots.splice(i, 1);
         }
+      }
+      // loose blocks drop until they land, and crush what is under them
+      for (const b of blocks.slice()) {
+        if (b.flash > 0) { b.flash -= dt; if (b.flash <= 0) b.m.scale.setScalar(1); }
+        if (!b.fall || b.dead) continue;
+        let rest = -60; for (const s of solids) if (s !== b && s.x0 < b.x1 - 0.1 && s.x1 > b.x0 + 0.1 && s.y1 <= b.y0 + 0.05 && s.y1 > rest) rest = s.y1;
+        b.vy -= GRAV * dt; let ny = b.y0 + b.vy * dt;
+        if (b.vy < -5) {
+          for (const a of aliens) if (!a.dead && !a.boss && a.s !== b && a.x > b.x0 - 0.5 && a.x < b.x1 + 0.5 && a.y < b.y0 && a.y + 1.8 > ny) hurt(a, 9999);
+          if (P.alive && P.x + P.hw > b.x0 && P.x - P.hw < b.x1 && P.y < b.y0 && P.y + P.h > ny) { hitPlayer(180); breakBlock(b); continue; }
+        }
+        if (ny <= rest) { ny = rest; b.fall = false; if (b.vy < -8) { Sfx.play('step', 0.6); shake = Math.min(1, shake + 0.15); } b.vy = 0; }
+        b.y0 = ny; b.y1 = ny + BS; b.m.position.y = ny + BS / 2; if (ny < -40) breakBlock(b);
       }
       for (let i = pickups.length - 1; i >= 0; i--) { const p = pickups[i]; p.m.position.y = p.y + Math.sin(time * 4 + i) * 0.3; if (P.alive && Math.abs(p.x - P.x) < 2.2 && Math.abs(p.y - (P.y + 1.5)) < 3.5) { P.hp = Math.min(P.maxHp, P.hp + P.maxHp * 0.2); scene.remove(p.m); pickups.splice(i, 1); Sfx.play('beam', 0.6); feed('Repair cell: armor restored', 'ally'); } }
       if (heart.dead) { feed('The hive heart is destroyed', 'ally'); finish(true); }
@@ -266,7 +311,7 @@
       scene, camera, update, player: { mech, alive: true }, isRunner: true,
       resize() { camera.aspect = engine.w / engine.h; camera.updateProjectionMatrix(); },
       forfeit() { finish(false, true); },
-      debug: { P, aliens, shots, solids, heart, checkpoints, end: () => { heart.hp = 0; hurt(heart, 1); } }
+      debug: { P, aliens, shots, solids, blocks, heart, checkpoints, end: () => { heart.hp = 0; hurt(heart, 1); } }
     };
   };
 })(window.MG);
