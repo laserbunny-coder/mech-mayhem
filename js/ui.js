@@ -359,7 +359,7 @@
     const kit = MG.fightKit(save), arm = [['fist', 'Fist'], ['hammer', 'Hammer'], ['grapple', 'Grapple claw']];
     dialog('<h2>Arcade</h2><p>Three games on the side. Each costs <b>' + MG.RUN_COST + ' credits</b> a go and pays <b>' + MG.RUN_PRIZE.toLocaleString('en-US') + ' credits</b>, but only if you beat the whole game. Lose, and the ' + MG.RUN_COST + ' are gone.</p>' +
       (rich ? '' : '<p class="newmedal">You need ' + MG.RUN_COST + ' credits to play.</p>') +
-      '<h3>Alien run</h3><p>Your mech is shrunk down and dropped on an alien world, seen from the side. Run, jump and shoot through three stages on three lives and destroy the hive heart at the end of each. Aliens perch on block towers that you can shoot apart, and there is no time limit.</p>' +
+      '<h3>Alien run</h3><p>Your mech is shrunk down and dropped on an alien world, seen from the side. Run, jump and shoot through three stages, with three fresh lives on each one, and destroy the hive heart at the end of each. Aliens perch on block towers that you can shoot apart, and there is no time limit.</p>' +
       '<p>Pick the two arm guns and the modules for the run from what you own. This does not change your mech in the hangar.</p><div class="runkit">' + pick('Left arm', 'L', guns) + pick('Right arm', 'R', guns) + pick('Module 1', 'm1', mods) + pick('Module 2', 'm2', mods) + '</div>' +
       (mods.length < 2 ? '<p class="diffnote">Jump jets and the dash booster are in the store.</p>' : '') +
       (arms ? '' : '<p class="newmedal">Pick a gun for at least one arm.</p>') +
@@ -405,7 +405,7 @@
     save.credits += r.credits; const newMedals = recordBattle(r); MG.persist(save);
     const last = r.stage === MG.RUN_STAGES.length - 1, cell = (k, v) => '<div class="stat"><dt>' + k + '</dt><dd class="num">' + v + '</dd></div>';
     const title = r.forfeit ? 'Walked away' : r.win ? (last ? 'Arcade beaten' : 'Stage ' + (r.stage + 1) + ' cleared') : 'Game over';
-    const note = r.win ? (last ? 'You destroyed the last hive heart. The prize is yours.' : 'Stage ' + (r.stage + 2) + ' is next: ' + MG.RUN_STAGES[r.stage + 1].name + '. Your lives carry over and your armor is repaired.') : 'The ' + MG.RUN_COST + ' credits you paid are gone.';
+    const note = r.win ? (last ? 'You destroyed the last hive heart. The prize is yours.' : 'Stage ' + (r.stage + 2) + ' is next: ' + MG.RUN_STAGES[r.stage + 1].name + '. You get all three lives back and your armor is repaired.') : 'The ' + MG.RUN_COST + ' credits you paid are gone.';
     const btns = r.win && !last ? '<button type="button" data-act="hangar">Give up</button><button type="button" class="primary" data-act="runnext" data-d="' + (r.stage + 1) + '" data-l="' + r.lives + '">Next stage</button>'
       : '<button type="button" data-act="hangar"' + (r.win ? ' class="primary"' : '') + '>Back to hangar</button>' + (r.win ? '' : '<button type="button" class="primary" data-act="runagain"' + (save.credits >= MG.RUN_COST ? '' : ' disabled') + '>Play again for ' + MG.RUN_COST + '</button>');
     dialog('<h2>' + title + '</h2>' + newMedals.map(n => '<p class="newmedal">New medal: ' + n + '. +' + MEDAL_PAY + ' credits</p>').join('') + '<p>' + note + '</p><dl class="stats">' + cell('Aliens destroyed', r.aliens) + cell('Lives left', r.lives) + cell('Time', Math.floor(r.time / 60) + ':' + String(r.time % 60).padStart(2, '0')) + cell('Credits won', '+' + r.credits) + '</dl><div class="row">' + btns + '</div>');
@@ -535,7 +535,7 @@
     else if (a === 'fkL' || a === 'fkR' || a === 'fkS') { const k = MG.fightKit(save), top = $('dialog').scrollTop; if (a === 'fkS') k.saw = b.dataset.d === 'on'; else k[a === 'fkL' ? 'L' : 'R'] = b.dataset.d; MG.persist(save); arcadeDialog(); $('dialog').scrollTop = top; }
     else if (a === 'fightnext') { const st = +b.dataset.d; closeDialog(); endBattle(); startFight(st); }
     else if (a === 'fightagain') { closeDialog(); endBattle(); startFight(0); }
-    else if (a === 'runnext') { const st = +b.dataset.d, lv = +b.dataset.l; closeDialog(); endBattle(); startRun(st, lv); }
+    else if (a === 'runnext') { const st = +b.dataset.d; closeDialog(); endBattle(); startRun(st, 3); }
     else if (a === 'runagain') { closeDialog(); endBattle(); startRun(0, 3); }
   });
   $('btn-sound').addEventListener('click', () => { MG.Sfx.on = !MG.Sfx.on; $('btn-sound').textContent = MG.Sfx.on ? 'Sound on' : 'Sound off'; $('btn-sound').setAttribute('aria-pressed', String(MG.Sfx.on)); });
