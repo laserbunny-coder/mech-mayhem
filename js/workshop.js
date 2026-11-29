@@ -46,6 +46,7 @@
       const mesh = model.children.find(m => m.userData.shapeIndex === sel);
       if (mesh) { holder.updateMatrixWorld(true); helper = new T.BoxHelper(mesh, 0xffb020); scene.add(helper); }
     }
+    function matNote() { const m = MG.CATALOG[cp.material] || MG.CATALOG.steel; return '<b>' + esc(m.name) + ':</b> ' + esc(m.desc) + ' ' + MG.metalLine(m) + '.' + (isWeapon && (m.beam || m.fire || m.blast) ? ' Its special protection only counts on armor plates, not on guns.' : ''); }
     function statsHtml() {
       const st = MG.customStats(cp);
       if (isWeapon) {
@@ -72,6 +73,7 @@
       h += '<div class="row">';
       if (isWeapon) h += '<label class="field">Weapon core<select id="ed-core">' + owned('core').map(c => '<option value="' + c.id + '"' + (c.id === cp.core ? ' selected' : '') + '>' + esc(c.name) + '</option>').join('') + '</select></label>';
       h += '<label class="field">Metal<select id="ed-mat">' + owned('material').map(c => '<option value="' + c.id + '"' + (c.id === cp.material ? ' selected' : '') + '>' + esc(c.name) + '</option>').join('') + '</select></label></div>';
+      h += '<p class="hint" id="ed-matnote">' + matNote() + '</p>';
       h += '<dl class="stats" id="ed-stats">' + statsHtml() + '</dl>';
       h += '<p class="hint">' + (isWeapon ? 'The arrow on the floor shows the firing direction. The core in the middle does the shooting. Add barrels to fire more at once: more rockets per salvo, faster gunfire, a stronger beam or flame, or extra shells. Each barrel adds weight.' : 'The dark slab is the mech. Build outward from it. Bigger and thicker shapes protect more and weigh more.') + ' Drag the view to turn it, and tap a shape to select it.</p>';
       h += '<div class="stack"><div class="group-title">Copy the whole build</div><div class="row"><button type="button" data-copy="top">On top</button><button type="button" data-copy="left">To the left</button><button type="button" data-copy="right">To the right</button></div></div>';
@@ -122,7 +124,7 @@
         rebuild(); document.getElementById('ed-stats').innerHTML = statsHtml();
       } else if (t.id === 'ed-name') cp.name = t.value;
       else if (t.id === 'ed-core') { cp.core = t.value; document.getElementById('ed-stats').innerHTML = statsHtml(); }
-      else if (t.id === 'ed-mat') { cp.material = t.value; document.getElementById('ed-stats').innerHTML = statsHtml(); }
+      else if (t.id === 'ed-mat') { cp.material = t.value; document.getElementById('ed-stats').innerHTML = statsHtml(); document.getElementById('ed-matnote').innerHTML = matNote(); rebuild(); }
     }
     function onClick(e) {
       const t = e.target.closest('button'); if (!t) return;

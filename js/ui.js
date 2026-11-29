@@ -85,7 +85,7 @@
     if (p.kind === 'module') return fmtW(p.weight) + (p.shield ? ' · ' + p.shield + ' shield' : '');
     if (p.kind === 'armor') { const st = MG.customStats(p); return '+' + st.hp + ' armor · ' + fmtW(st.weight); }
     if (p.kind === 'build') return p.bricks + ' bricks to build';
-    if (p.kind === 'material') return Math.round(p.density * 100) + '% of steel weight · ' + p.armor + ' armor per m³';
+    if (p.kind === 'material') return MG.metalLine(p);
     return '';
   }
   function statsHtml() {

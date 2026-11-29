@@ -251,8 +251,10 @@
     }
     // the closer the shooter, the harder the hit: far is normal, medium is stronger, point blank is brutal
     const NEAR = 40, MID = 110, rangeMul = d => d < NEAR ? 2 : d < MID ? 1.5 : 1;
-    function damage(u, amt, from, raw) {
+    function damage(u, amt, from, raw, kind) {
       if (!u.alive || over) return;
+      // armor plates of the right metal take the edge off lasers, fire or explosions
+      if (kind && u.stats.traits && u.stats.traits[kind]) amt *= 1 - u.stats.traits[kind];
       if (u.attach && from && from !== u && amt < 1e5) {
         // behind a wall with the guns through it: anything coming from the far side lands on the wall instead
         const a = u.attach; if ((from.pos.x - a.cx) * a.nx + (from.pos.z - a.cz) * a.nz > 0) { hurtStruct(a.st, amt); return; }
@@ -295,9 +297,9 @@
       }
       for (const u of units) {
         if (!u.alive || u.team === from.team) continue;
-        if (u === direct) { damage(u, dmg, from, raw); continue; }
+        if (u === direct) { damage(u, dmg, from, raw, 'blast'); continue; }
         const d = centerOf(u, tv).distanceTo(p) - u.mech.radius * 0.7;
-        if (d < radius) damage(u, dmg * clamp(1 - d / radius, 0.2, 1) * 0.7, from, raw);
+        if (d < radius) damage(u, dmg * clamp(1 - d / radius, 0.2, 1) * 0.7, from, raw, 'blast');
       }
       city.traffic.hitPoint(p.x, p.y, p.z, radius, carBoom);
       fx.explosion(p, radius * 0.75); Sfx.play('boom', clamp(1 - p.distanceTo(camera.position) / 260, 0, 1) * 0.7);
@@ -383,7 +385,7 @@
         else fx.beam(muz, end, u.team === 0 ? 0x6affc0 : 0xff5a8a, 0.22, 0.08);
         city.traffic.hitSegment(muz, end, carBoom); if (!h.unit) hitBuilding(h.box, d.dmg, u, end);
         if (h.st) { hitStruct(h, d.dmg, u); fx.spark(end, 0xffe0a0, 2); }
-        if (h.unit) { damage(h.unit, d.dmg, u); fx.spark(end, 0xffe0a0, d.fire === 'rail' ? 10 : 1); }
+        if (h.unit) { damage(h.unit, d.dmg, u, false, 'beam'); fx.spark(end, 0xffe0a0, d.fire === 'rail' ? 10 : 1); }
         else if (h.hit && d.fire === 'rail') fx.explosion(end, 2.5);
         Sfx.play(d.fire, vol); return;
       }
@@ -460,7 +462,7 @@
         // inside the widening cone of fire?
         const off = Math.sqrt(Math.max(0, tv3.lengthSq() - along * along)); if (off > e.mech.radius + along * 0.14) continue;
         if (e.burnT !== time) e.heat = Math.min(1, e.heat + dt / 1.5); e.burnT = time; // two flamers on one target do not heat it faster
-        damage(e, d.dmg * e.heat * dt, u);
+        damage(e, d.dmg * e.heat * dt, u, false, 'fire');
       }
       tv2.copy(muz).addScaledVector(dir, len); city.traffic.hitSegment(muz, tv2, carBoom);
       w.kick = 0.15; Sfx.play('flame', clamp(1 - u.pos.distanceTo(player.pos) / 200, 0, 1) * (u.isPlayer ? 1 : 0.6));

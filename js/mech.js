@@ -373,7 +373,10 @@
     });
   }
   MG.buildCustomModel = function (cp, m) {
-    const g = grp(null); const sg = shapeGeos(); const ml = matList(m);
+    const g = grp(null); const sg = shapeGeos(); let ml = matList(m);
+    // shapes left in bare metal show what the part is made of: chrome shines, iron is dull and dark, ceramic is pale
+    const metal = MG.CATALOG[cp.material];
+    if (metal && metal.look) { const k = 'metal_' + metal.id; ml = ml.slice(); ml[3] = matCache[k] || (matCache[k] = std(metal.look[0], metal.look[1], metal.look[2], { envMapIntensity: 1.3 })); }
     const muzzles = [];
     if (cp.type === 'weapon') {
       const core = grp(g); core.userData.core = true;

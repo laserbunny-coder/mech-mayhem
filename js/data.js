@@ -58,8 +58,16 @@ window.MG = window.MG || {};
   add('core', 'core_heavy', { name: 'Heavy core', desc: 'Powers a custom explosive cannon.', weight: 6, fire: 'shell', dmg: 175, splash: 7.5, interval: 1.6, speed: 170, spread: 0.004, range: 460, price: 1200 });
 
   // workshop metals: density in tonnes per cubic metre, armor per cubic metre
-  add('material', 'steel', { name: 'Steel', desc: 'Standard plate. Heavy and tough.', density: 1.0, armor: 85 });
-  add('material', 'composite', { name: 'Composite alloy', desc: 'Nearly the same protection at 60% of the weight.', density: 0.6, armor: 78, price: 1000 });
+  // Workshop metals. density is weight against steel, armor is protection per cubic metre. A metal can also have a trait:
+  // beam, fire or blast is the share of that kind of damage one armor plate of it takes off (two plates double it, up to 60%).
+  add('material', 'steel', { name: 'Steel', desc: 'The plain one. No strengths, no weaknesses.', density: 1.0, armor: 85 });
+  add('material', 'iron', { name: 'Cast iron', desc: 'Cheap and thick. More protection than steel, but a lot heavier.', density: 1.3, armor: 105, price: 300, look: [0x3a3d42, 0.55, 0.75] });
+  add('material', 'aluminium', { name: 'Aluminium', desc: 'Feather light, so you stay fast. It only stops about half of what steel does.', density: 0.4, armor: 45, price: 500, look: [0xd5dbe0, 0.55, 0.35] });
+  add('material', 'composite', { name: 'Composite alloy', desc: 'Nearly the same protection as steel at 60% of the weight.', density: 0.6, armor: 78, price: 1000, look: [0x55606b, 0.35, 0.6] });
+  add('material', 'chrome', { name: 'Mirror chrome', desc: 'Polished so lasers and railguns bounce off: each armor plate takes 25% off beam damage. A little weaker than steel against everything else.', density: 0.95, armor: 70, beam: 0.25, price: 1400, look: [0xf2f6fa, 0.65, 0.12] });
+  add('material', 'ceramic', { name: 'Blast ceramic', desc: 'Tiles that soak up explosions: each armor plate takes 20% off rocket, shell and plasma blasts. Brittle against bullets, so less armor overall.', density: 0.85, armor: 62, blast: 0.2, price: 1400, look: [0xe6dcc8, 0.05, 0.85] });
+  add('material', 'tungsten', { name: 'Tungsten', desc: 'The toughest metal there is, and it shrugs off heat: each armor plate takes 30% off flamethrower damage. Extremely heavy.', density: 1.7, armor: 150, fire: 0.3, price: 1600, look: [0x6d6a66, 0.6, 0.4] });
+  add('material', 'titanium', { name: 'Titanium', desc: 'Stronger than steel and a quarter lighter. The only catch is the price.', density: 0.75, armor: 105, price: 2400, look: [0x9fb0c4, 0.6, 0.28] });
 
   // ready-made armor: the same shape recipes the workshop uses, sold finished
   const sh = (s, p, sc, c, r) => ({ s, p, r: r || [0, 0, 0], sc, c: c || 0 });
@@ -93,7 +101,7 @@ window.MG = window.MG || {};
     barrel: { name: 'Barrel', vol: 0.1, weaponOnly: true }
   };
   MG.MAX_BARRELS = 4; // counting the one built into the core
-  MG.SHAPE_COLORS = ['Paint', 'Trim', 'Dark', 'Bare steel', 'Glow'];
+  MG.SHAPE_COLORS = ['Paint', 'Trim', 'Dark', 'Bare metal', 'Glow'];
   MG.MOUNTS = { chest: 'Chest', back: 'Back', top: 'Top', shieldL: 'Left shield', shieldR: 'Right shield', hips: 'Hip skirt' };
   MG.MAX_SHAPES = 48;
 
@@ -129,6 +137,13 @@ window.MG = window.MG || {};
     return s;
   };
   MG.persist = function (s) { try { localStorage.setItem(KEY, JSON.stringify(s)); } catch (e) { /* storage may be blocked */ } };
+
+  // one line that compares a metal with steel
+  MG.metalLine = function (p) {
+    const pc = (v, base) => { const d = Math.round((v / base - 1) * 100); return d === 0 ? 'same as steel' : (d > 0 ? d + '% more' : -d + '% less'); };
+    const w = pc(p.density, C.steel.density), ar = pc(p.armor, C.steel.armor);
+    return 'Weight: ' + w + ' · Armor: ' + ar + (p.beam ? ' · Lasers −' + Math.round(p.beam * 100) + '% per plate' : '') + (p.fire ? ' · Fire −' + Math.round(p.fire * 100) + '% per plate' : '') + (p.blast ? ' · Explosions −' + Math.round(p.blast * 100) + '% per plate' : '');
+  };
 
   // ---------- custom parts ----------
   MG.customById = (save, id) => (save.custom || []).find(c => c.id === id) || (C[id] && C[id].kind === 'armor' ? C[id] : null);
@@ -188,12 +203,14 @@ window.MG = window.MG || {};
       if (m) { carried += m.weight; mods.push(m.id); shield += m.shield || 0; }
     });
     let armorWeight = 0;
+    const traits = { beam: 0, fire: 0, blast: 0 };
     // armor also soaks up part of every hit that comes from the side it covers
     const resist = { front: 0, back: 0, left: 0, right: 0 }, SIDE = { chest: ['front'], back: ['back'], shieldL: ['left'], shieldR: ['right'] };
     Object.keys(lo.mounts || {}).forEach(mt => {
       const cp = MG.customById(save, lo.mounts[mt]);
       if (cp && cp.type === 'armor') {
         const st = MG.customStats(cp); carried += st.weight; armorWeight += st.weight; hp += st.hp;
+        const mat = C[cp.material]; if (mat) for (const k in traits) traits[k] = Math.min(0.6, traits[k] + (mat[k] || 0));
         // a top plate or hip skirt gives a little cover all round; the others cover one side properly
         if (SIDE[mt]) SIDE[mt].forEach(k => { resist[k] += Math.min(0.5, 0.12 + st.hp / 2500); }); else for (const k in resist) resist[k] += Math.min(0.12, 0.03 + st.hp / 8000);
       }
@@ -203,7 +220,7 @@ window.MG = window.MG || {};
     const tf = Math.max(0.4, Math.min(1.2, 1.3 - 0.6 * ratio));
     return {
       weight: carried + legs.weight, carried, load: legs.load, ratio,
-      speed: legs.speed * sf, turn: legs.fixedTurn || legs.turn * tf, hp: Math.round(hp), shield, dps, weapons, mods, resist,
+      speed: legs.speed * sf, turn: legs.fixedTurn || legs.turn * tf, hp: Math.round(hp), shield, dps, weapons, mods, resist, traits,
       overloaded: ratio > 1
     };
   };
