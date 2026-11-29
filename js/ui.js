@@ -509,7 +509,8 @@
   $('overlay').addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b) return;
     const a = b.dataset.act;
-    if (a === 'close') closeDialog();
+    if (a === 'close') { closeDialog(); $('btn-arcade').classList.remove('gpulse'); }
+    else if (a === 'arcade') { $('btn-arcade').classList.remove('gpulse'); arcadeDialog(); }
     else if (a === 'controls') showControls(true);
     else if (a === 'full') goFull();
     else if (a === 'map') { save.map = b.dataset.d; MG.persist(save); const box = b.parentNode, note = box.nextElementSibling; box.querySelectorAll('button').forEach(x => { const on = x === b; x.classList.toggle('on', on); x.setAttribute('aria-pressed', on); }); note.textContent = MAPS.find(d => d[0] === save.map)[2]; }
@@ -553,13 +554,26 @@
     battle = opts && opts.mode === 'run' ? MG.Runner(engine, save, onBattleEnd, opts) : opts && opts.mode === 'fight' ? MG.Fighter(engine, save, onBattleEnd, opts) : opts && opts.mode === 'stack' ? MG.Stack(engine, save, onBattleEnd, opts) : MG.Battle(engine, save, onBattleEnd, opts);
     mode = 'battle'; paused = false; $('menu').hidden = true; $('hud').hidden = false; setOffsets(); grab();
     MG.Sfx.startMusic(!/carrier|ship/.test((opts && opts.level && opts.level.map) || save.map));
-    if (withGuide === true || (!save.guided && !opts)) startGuide(); else stopGuide(false);
+    practice = false;
+    if (withGuide === true || (!save.guided && !opts)) { startGuide(); practice = true; $('score-goal').textContent = 'Practice round: nothing is won or lost'; } else stopGuide(false);
   }
 
   // ---------- battle guide ----------
-  // Walks a new pilot through a real battle one step at a time and points at the part of the screen it is talking about.
-  // It runs by itself in the first battle, and again whenever Refresher is pressed.
-  let guide = null;
+  // Walks a new pilot through a practice round one step at a time and points at the part of the screen it is talking about.
+  // It runs by itself on the first deploy, and again whenever Refresher is pressed. A practice round is not a real match:
+  // nothing is won, lost or recorded, and when the guide ends the pilot is sent back to the hangar with a tip about the Arcade.
+  let guide = null, practice = false;
+  function practiceEnd() {
+    if (!practice) return; practice = false;
+    setTimeout(() => {
+      stopGuide(true); MG.Sfx.stopMusic(); if (document.pointerLockElement) document.exitPointerLock();
+      if (mode === 'battle') { closeDialog(); endBattle(); }
+      $('btn-arcade').classList.add('gpulse');
+      dialog('<h2>Practice over</h2><p>That was a practice round, so nothing was won or lost. You are back in the hangar. Press <b>Deploy</b> when you want a real battle.</p>' +
+        '<h3>Need more credits?</h3><p>Try the <b>Arcade</b> button on the right. It has three mini games. Each one costs <b>' + MG.RUN_COST + ' credits</b> to play, and if you beat it you win <b>' + MG.RUN_PRIZE.toLocaleString('en-US') + ' credits</b>.</p>' +
+        '<div class="row"><button type="button" data-act="arcade">Open the Arcade</button><button type="button" class="primary" data-act="close">Got it</button></div>');
+    }, 0);
+  }
   function startGuide() {
     const p = battle.player, shoulders = p.mech.weapons.some(w => w.group === 1);
     const S = [];   // each step: [title, {k: keyboard, p: controller, t: touch} or one text for all, ids to point at, seconds at most, done test]
@@ -579,7 +593,7 @@
     S.push(['Bricks', 'Shoot a building enough and it falls over. Walk over the rubble to pick up bricks.', ['build-row'], 10]);
     S.push(['Building', { k: 'With enough bricks, press B to build. Once you own more builds from the store, hold B and point at the one you want.', p: 'With enough bricks, press D-pad down to build. Once you own more builds, hold it and point the right stick at the one you want.', t: 'With enough bricks, a BUILD button appears. Tap it, then tap the picture of what you want.' }, ['build-row', 'trow-build'], 12, g => g.did.build]);
     S.push(['Guns through a wall', { k: 'Stand at any wall and press G to put your guns through it. You can shoot out while the wall takes the hits.', p: 'Stand at any wall and press D-pad left to put your guns through it.', t: 'Stand at any wall and tap GUNS to put your guns through it.' }, ['btn-attach'], 10, g => g.did.attach]);
-    S.push(['Good luck', { k: 'That is everything. Press Esc and then Controls to see every button again.', p: 'That is everything. Press Start and then Controls to see every button again.', t: 'That is everything. Tap Pause and then Controls to see every button again.' }, [], 7]);
+    S.push(['Practice over', 'That is everything. The Controls button in the hangar lists every button again. Heading back to the hangar now.', [], 6]);
     guide = { S, i: -1, t: 0, moved: 0, looked: 0, did: {}, last: p.pos.clone(), dev: '' };
     $('guide').hidden = false; guideNext();
   }
@@ -593,7 +607,7 @@
   function guideNext() {
     document.querySelectorAll('.gpulse').forEach(e => e.classList.remove('gpulse'));
     guide.i++; guide.t = 0; guide.moved = 0; guide.looked = 0; guide.did = {};
-    if (guide.i >= guide.S.length) { stopGuide(true); return; }
+    if (guide.i >= guide.S.length) { if (practice) { guide.i = guide.S.length - 1; practiceEnd(); } else stopGuide(true); return; }
     guide.S[guide.i][2].forEach(id => { const e = $(id) || document.querySelector('.' + id); if (e) e.classList.add('gpulse'); });
     guideShow();
   }
@@ -610,7 +624,7 @@
     if (st[4] && st[4](g) && !g.doneT) g.doneT = g.t + 1.2;
     if ((g.doneT && g.t >= g.doneT) || g.t >= st[3]) { g.doneT = 0; guideNext(); }
   }
-  $('guide-skip').addEventListener('click', () => stopGuide(true));
+  $('guide-skip').addEventListener('click', () => { if (practice) practiceEnd(); else stopGuide(true); });
   $('btn-guide').addEventListener('click', () => {
     if (mode === 'editor') { MG.toast('Save or cancel the part you are building first.'); return; }
     if (!MG.computeStats(save.loadout, save).weapons.length) { MG.toast('Fit at least one weapon first.'); return; }
@@ -633,6 +647,7 @@
   }
   $('btn-leave').addEventListener('click', pause);
   function onBattleEnd(r) {
+    if (practice) { practiceEnd(); return; }
     if (guide) stopGuide(false); MG.Sfx.stopMusic();
     if (document.pointerLockElement) document.exitPointerLock();
     if (r.mode === 'run') { onRunEnd(r); return; }
@@ -675,7 +690,7 @@
   window.addEventListener('keydown', e => {
     if (mode !== 'battle') return;
     if (e.code === 'Escape' || e.code === 'KeyP') { pause(); return; }
-    if (e.code === 'Enter' && guide) { stopGuide(true); return; }
+    if (e.code === 'Enter' && guide) { if (practice) practiceEnd(); else stopGuide(true); return; }
     if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
     keys.add(e.code);
   });
@@ -778,7 +793,7 @@
     }
     if (mode !== 'battle') { if (startHit && mode === 'hangar') $('btn-deploy').click(); return; }
     if (startHit) { pause(); return; }
-    if (bt(8) && guide) stopGuide(true);
+    if (bt(8) && guide) { if (practice) practiceEnd(); else stopGuide(true); }
     const i = MG.input, lx = ax(0), ly = ax(1), rx = ax(2), ry = ax(3);
     if (lx || ly) { i.mx = lx; i.mz = -ly; pad.moving = true; } else if (pad.moving) { pad.moving = false; i.mx = 0; i.mz = 0; }
     // a little curve on the aim stick: fine control near the centre, fast turns at the edge
