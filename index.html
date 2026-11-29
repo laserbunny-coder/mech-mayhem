@@ -42,6 +42,9 @@ h1, h2, h3 { font-family: var(--display); margin: 0; text-wrap: balance; }
 .credits { font-family: var(--display); font-weight: 600; background: var(--panel); border: 1px solid var(--line); border-radius: 4px; padding: 7px 12px; }
 .credits small { color: var(--muted); font-weight: 500; margin-left: 4px; }
 #btn-deploy { padding: 9px 22px; font-size: 16px; }
+#btn-arcade { position: fixed; right: var(--gr); top: calc(var(--st) + 64px); z-index: 5; padding: 10px 14px; display: flex; flex-direction: column; align-items: center; gap: 2px; font-family: var(--display); font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: #7dffb0; border: 2px solid #7dffb0; background: rgba(20, 40, 30, 0.85); border-radius: 6px; }
+#btn-arcade small { font-family: var(--body); font-size: 11px; font-weight: 500; letter-spacing: 0.04em; text-transform: none; color: var(--fg); opacity: 0.85; }
+#hud.runmode #radar, #hud.runmode #crosshair, #hud.runmode #sh-row, #hud.runmode #fuel-row, #hud.runmode #boost-row, #hud.runmode #build-row, #hud.runmode #super-row, #hud.runmode #speed, #hud.runmode #tcol { display: none !important; }
 #btn-sound, #btn-controls, #btn-guide, #btn-medals { padding: 7px 10px; white-space: nowrap; }
 .medals { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; margin: 0; padding: 0; list-style: none; } .medals li { border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px; font-size: 12.5px; color: var(--muted); background: var(--panel-solid); } .medals li b { display: block; font-size: 14px; color: var(--muted); margin-bottom: 2px; } .medals li.got { border-color: var(--amber); color: var(--fg); background: rgba(255, 180, 40, 0.1); } .medals li.got b { color: var(--amber); } .medals li.got b::before { content: '\2605  '; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
@@ -239,6 +242,7 @@ body:not(.touch) #touch { display: none; }
 <canvas id="view" tabindex="0" aria-label="3D view of your mech"></canvas>
 
 <div id="menu">
+  <button id="btn-arcade" type="button" title="Alien run, a side-scrolling arcade game">Arcade<small>100 credits</small></button>
   <div id="topbar">
     <div class="brand">Mech<b>Mayhem</b></div>
     <div class="spacer"></div>
@@ -309,6 +313,7 @@ body:not(.touch) #touch { display: none; }
 <script src="js/world.js"></script>
 <script src="js/battle.js"></script>
 <script src="js/workshop.js"></script>
+<script src="js/runner.js"></script>
 <script src="js/ui.js"></script>
 
 </body>
