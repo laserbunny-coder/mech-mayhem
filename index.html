@@ -42,7 +42,11 @@ h1, h2, h3 { font-family: var(--display); margin: 0; text-wrap: balance; }
 .credits { font-family: var(--display); font-weight: 600; background: var(--panel); border: 1px solid var(--line); border-radius: 4px; padding: 7px 12px; }
 .credits small { color: var(--muted); font-weight: 500; margin-left: 4px; }
 #btn-deploy { padding: 9px 22px; font-size: 16px; }
-#btn-sound, #btn-controls, #btn-guide { padding: 7px 10px; white-space: nowrap; }
+#btn-sound, #btn-controls, #btn-guide, #btn-medals { padding: 7px 10px; white-space: nowrap; }
+.medals { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; margin: 0; padding: 0; list-style: none; } .medals li { border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px; font-size: 12.5px; color: var(--muted); background: var(--panel-solid); } .medals li b { display: block; font-size: 14px; color: var(--muted); margin-bottom: 2px; } .medals li.got { border-color: var(--amber); color: var(--fg); background: rgba(255, 180, 40, 0.1); } .medals li.got b { color: var(--amber); } .medals li.got b::before { content: '\2605  '; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.newmedal { border: 1px solid var(--amber); border-radius: 6px; padding: 8px 12px; background: rgba(255, 180, 40, 0.12); color: var(--amber); font-weight: 600; }
+.stars { color: var(--amber); letter-spacing: 2px; }
 
 /* ---------- workbench panel ---------- */
 #panel { position: fixed; left: 0; top: calc(var(--st) + 62px); bottom: 0; width: 400px; max-width: 100%; display: flex; flex-direction: column; background: var(--panel); border-top: 1px solid var(--line); border-right: 1px solid var(--line); border-top-right-radius: 6px; z-index: 4; backdrop-filter: blur(6px); }
@@ -118,6 +122,7 @@ dl { margin: 0; }
 .scorebar .line span { padding: 5px 14px; font-weight: 700; font-size: 20px; min-width: 52px; text-align: center; }
 #score-a { color: var(--blue); } #score-b { color: var(--red); }
 #timer { border-left: 1px solid var(--line); border-right: 1px solid var(--line); font-size: 17px !important; padding-top: 7px !important; }
+#beacons { display: flex; gap: 6px; justify-content: center; margin-top: 6px; } #beacons[hidden] { display: none; } #beacons i { width: 16px; height: 10px; border-radius: 2px; background: #c9d2da; border: 1px solid rgba(0,0,0,0.6); }
 #bossbar { margin-top: 6px; display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 11px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--fg); text-shadow: 0 1px 3px #000; }
 #bossbar .bb { display: block; width: min(300px, 60vw); height: 9px; background: rgba(0,0,0,0.55); border: 1px solid rgba(255,255,255,0.25); border-radius: 5px; overflow: hidden; }
 #bossbar i { display: block; height: 100%; background: var(--red); transform-origin: left; }
@@ -218,7 +223,7 @@ body:not(.touch) #touch { display: none; }
   #btn-sound { display: none; }
   #topbar { gap: 8px; }
   #btn-deploy { padding: 9px 14px; }
-  #btn-controls, #btn-guide { padding: 7px 7px; font-size: 13px; }
+  #btn-controls, #btn-guide, #btn-medals { padding: 7px 6px; font-size: 13px; }
   .brand { display: none; }
   .credits { margin-left: auto; }
   .credits small { display: none; }
@@ -240,6 +245,7 @@ body:not(.touch) #touch { display: none; }
     <button id="btn-sound" type="button" aria-pressed="true" title="Toggle sound">Sound on</button>
     <button id="btn-guide" type="button" title="Play a battle with the guide switched on">Refresher</button>
     <button id="btn-controls" type="button" title="How to play">Controls</button>
+    <button id="btn-medals" type="button" title="Medals and records">Medals</button>
     <div class="credits num"><span id="credits">0</span><small>credits</small></div>
     <button id="btn-deploy" class="primary" type="button">Deploy</button>
   </div>
@@ -275,6 +281,7 @@ body:not(.touch) #touch { display: none; }
   <div class="scorebar">
     <div class="line num"><span id="score-a">0</span><span id="timer">5:00</span><span id="score-b">0</span></div>
     <div id="score-goal">First to 12</div>
+    <div id="beacons" hidden></div>
     <div id="bossbar" hidden><span id="boss-name"></span><span class="bb"><i id="boss-fill"></i></span></div>
   </div>
   <button id="btn-leave" type="button">Pause</button>

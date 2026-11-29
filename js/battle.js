@@ -278,9 +278,9 @@
         Sfx.play('boom', clamp(1.4 - u.pos.distanceTo(player.pos) / 300, 0, 1));
         u.streak = 0; if (u.giant) bossDown = true;
         if (from) {
-          from.kills++; score[from.team]++; feed(from.name + ' destroyed ' + u.name, from.team === 0 ? 'ally' : 'enemy');
+          from.kills++; if (gm !== 'capture') score[from.team]++; feed(from.name + ' destroyed ' + u.name, from.team === 0 ? 'ally' : 'enemy');
           // three kills without being destroyed earns one more super attack
-          from.streak = (from.streak || 0) + 1;
+          from.streak = (from.streak || 0) + 1; from.best = Math.max(from.best || 0, from.streak);
           if (from.streak % 3 === 0 && from.sup) { from.sup.uses++; from.sup.at = 999; feed(from.name + (from.isPlayer ? ' are' : ' is') + ' on a kill streak: extra super', from.team === 0 ? 'ally' : 'enemy'); if (from.isPlayer) Sfx.play('beam', 0.9); }
         }
       }
@@ -416,7 +416,7 @@
       shotDir(u, w, 0); const h = rayHit(muz, dir, d.range, u.team), end = tv2.copy(muz).addScaledVector(dir, h.t);
       fx.beam(muz, end, 0xc8d2dc, 0.28, 0.16); fx.spark(end, 0xffe0a0, 3); w.kick = 1;
       Sfx.play('scatter', clamp(1 - u.pos.distanceTo(player.pos) / 240, 0, 1) * (u.isPlayer ? 1 : 0.6));
-      if (h.unit) { w.grab = { e: h.unit, until: time + d.hold }; w.cd = 0; if (h.unit.isPlayer) feed(u.name + ' has you in a grapple claw', 'enemy'); }
+      if (h.unit) { w.grab = { e: h.unit, until: time + d.hold }; w.cd = 0; u.grabs = (u.grabs || 0) + 1; if (h.unit.isPlayer) feed(u.name + ' has you in a grapple claw', 'enemy'); }
       else { w.cd = 1.2; if (h.st) hitStruct(h, 40, u); }
     }
     // Hammer arm: a swing at anything within reach, otherwise a throw in a high arc. A thrown hit stuns.
@@ -426,7 +426,7 @@
       if (h.unit) {
         const e = h.unit; damage(e, d.dmg, u);
         // only a throw stuns, giants shrug it off, and nobody can be stunned again straight away
-        if (thrown && e.alive && !e.giant && time > (e.stunFree || 0)) { e.stunT = d.stun; e.stunFree = time + d.stun + 4; if (e.isPlayer) feed('Stunned. Your guns are down for ' + d.stun + ' seconds', 'enemy'); else if (u.isPlayer) feed('You stunned ' + e.name, 'ally'); }
+        if (thrown && e.alive && !e.giant && time > (e.stunFree || 0)) { e.stunT = d.stun; e.stunFree = time + d.stun + 4; u.stuns = (u.stuns || 0) + 1; if (e.isPlayer) feed('Stunned. Your guns are down for ' + d.stun + ' seconds', 'enemy'); else if (u.isPlayer) feed('You stunned ' + e.name, 'ally'); }
         fx.spark(p, 0xfff0a0, 8);
       } else if (h.st) hitStruct(h, d.dmg * 2, u);
       else if (h.hit) { hitBuilding(h.box, d.dmg * d.bld, u, p); fx.explosion(p, 2.4); fx.smoke(p, 4, 0x8a8a8a); }
@@ -534,6 +534,64 @@
     const BUILDS = BUILD_IDS.filter(id => save.owned.includes(id)).map(id => MG.CATALOG[id]);
     const MIN_BRICKS = Math.min.apply(null, BUILDS.map(d => d.bricks).concat(1e9));
     const AI_SETS = [['b_wall'], ['b_wall', 'b_turret', 'b_buggy'], ['b_wall', 'b_turret', 'b_mines', 'b_repair', 'b_buggy'], BUILD_IDS].map(a => a.map(id => MG.CATALOG[id]));
+    // ---------- capture mode: five beacons ----------
+    // Stand in a beacon's circle with no enemy in it and the ring ticks round to your colour. Holding three or more scores.
+    const beacons = [], BR = 15, capPts = [0, 0], CAP_GOAL = 100;
+    if (gm === 'capture') {
+      const segG = new T.BoxGeometry(2.6, 0.5, 1.1), pilG = new T.CylinderGeometry(0.9, 0.9, 90, 8, 1, true), grey = 0x7d8790, kind = city.map;
+      const dark = new T.MeshStandardMaterial({ color: 0x2a3138, roughness: 0.6, metalness: 0.5 });
+      city.beacons.forEach((p, n) => {
+        const g = new T.Group(); g.position.set(p[0], 0, p[1]); scene.add(g);
+        const segs = [];
+        for (let i = 0; i < 28; i++) { const a = i / 28 * PI * 2, m = new T.Mesh(segG, new T.MeshBasicMaterial({ color: grey })); m.position.set(Math.sin(a) * BR, 0.3, Math.cos(a) * BR); m.rotation.y = a; g.add(m); segs.push(m); }
+        const pm = new T.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.28, blending: T.AdditiveBlending, depthWrite: false, side: T.DoubleSide });
+        const pil = new T.Mesh(pilG, pm); pil.position.y = 45; g.add(pil);
+        // something to fight over that suits the place: a radio mast in the city, a parked bomber on the carrier, a laser cannon on the ship
+        const prop = new T.Group(); g.add(prop);
+        const lamp = new T.MeshBasicMaterial({ color: 0xffffff });
+        if (kind === 'carrier') {
+          const sh = new T.Shape(); sh.moveTo(0, 9); sh.lineTo(13, -4); sh.lineTo(9, -6); sh.lineTo(4.5, -3.5); sh.lineTo(0, -6); sh.lineTo(-4.5, -3.5); sh.lineTo(-9, -6); sh.lineTo(-13, -4); sh.closePath();
+          const wing = new T.Mesh(new T.ExtrudeGeometry(sh, { depth: 0.7, bevelEnabled: false }), dark); wing.rotation.x = -PI / 2; wing.position.y = 0.5; prop.add(wing);
+          const hump = new T.Mesh(new T.SphereGeometry(1, 10, 8), dark); hump.scale.set(2.2, 0.9, 4.2); hump.position.set(0, 1.3, -1); prop.add(hump);
+          const l = new T.Mesh(new T.BoxGeometry(1.2, 0.3, 1.2), lamp); l.position.set(0, 2.2, -1); prop.add(l);
+          prop.rotation.y = n * 1.3;
+        } else if (kind === 'ship') {
+          const base = new T.Mesh(new T.CylinderGeometry(2.6, 3.4, 2.4, 10), dark); base.position.y = 1.2; prop.add(base);
+          const barrel = new T.Mesh(new T.CylinderGeometry(0.7, 1.0, 11, 8), dark); barrel.position.y = 7; prop.add(barrel);
+          for (let i = 0; i < 3; i++) { const r = new T.Mesh(new T.TorusGeometry(1.5, 0.22, 6, 18), lamp); r.rotation.x = PI / 2; r.position.y = 5 + i * 2.6; prop.add(r); }
+        } else {
+          const mast = new T.Mesh(new T.CylinderGeometry(0.35, 0.8, 26, 6), dark); mast.position.y = 13; prop.add(mast);
+          for (let i = 0; i < 3; i++) { const d = new T.Mesh(new T.CylinderGeometry(1.6, 0.4, 0.8, 10), dark); d.rotation.z = PI / 2; d.rotation.y = i * 2.1; d.position.set(Math.cos(i * 2.1) * 1.2, 15 + i * 3.5, -Math.sin(i * 2.1) * 1.2); prop.add(d); }
+          const l = new T.Mesh(new T.SphereGeometry(0.9, 8, 6), lamp); l.position.y = 26.6; prop.add(l);
+        }
+        beacons.push({ x: p[0], z: p[1], cap: 0, owner: -1, segs, pm, lamp, shown: -99, name: 'Beacon ' + 'ABCDE'[n] });
+      });
+    }
+    function updateBeacons(dt) {
+      const held = [0, 0];
+      for (const b of beacons) {
+        let n0 = 0, n1 = 0;
+        for (const u of units) if (u.alive && u.pos.y < 12 && Math.hypot(u.pos.x - b.x, u.pos.z - b.z) < BR) { if (u.team === 0) n0++; else n1++; }
+        const rate = n => dt / 5 * (1 + 0.35 * (Math.min(n, 3) - 1));
+        if (n0 && !n1) b.cap = Math.min(1, b.cap + rate(n0)); else if (n1 && !n0) b.cap = Math.max(-1, b.cap - rate(n1));
+        else if (!n0 && !n1) { const rest = b.owner === 0 ? 1 : b.owner === 1 ? -1 : 0; b.cap += clamp(rest - b.cap, -dt / 12, dt / 12); }   // left alone it settles back
+        const was = b.owner;
+        if (b.cap >= 1) b.owner = 0; else if (b.cap <= -1) b.owner = 1; else if ((b.owner === 0 && b.cap <= 0) || (b.owner === 1 && b.cap >= 0)) b.owner = -1;
+        if (b.owner !== was) {
+          if (b.owner >= 0) { feed((b.owner === 0 ? 'Blue' : 'Red') + ' team captured ' + b.name, b.owner === 0 ? 'ally' : 'enemy'); Sfx.play('beam', b.owner === 0 ? 0.8 : 0.5); }
+          else feed(b.name + ' was knocked back to neutral', was === 0 ? 'enemy' : 'ally');
+          const c = b.owner < 0 ? 0xffffff : TEAM_COL[b.owner]; b.pm.color.setHex(c); b.lamp.color.setHex(c);
+        }
+        // the ring ticks round in the colour of whoever is taking it
+        const lit = Math.round(Math.abs(b.cap) * 28) * (b.cap < 0 ? -1 : 1);
+        if (lit !== b.shown) { b.shown = lit; const col = TEAM_COL[lit < 0 ? 1 : 0], n = Math.abs(lit); b.segs.forEach((m, i) => { m.material.color.setHex(i < n ? col : 0x7d8790); m.position.y = i < n ? 0.5 : 0.3; }); }
+        if (b.owner >= 0) held[b.owner]++;
+      }
+      // three or more beacons score, and every extra one scores faster
+      for (let t = 0; t < 2; t++) if (held[t] >= 3) { capPts[t] += dt * (held[t] - 2); score[t] = Math.min(CAP_GOAL, Math.floor(capPts[t])); }
+      return held;
+    }
+    const bDots = $('beacons'); bDots.hidden = !beacons.length; bDots.innerHTML = beacons.map(() => '<i></i>').join('');
     const structs = [], LIMIT = { b_wall: 3, b_turret: 2, b_drone: 1, b_repair: 1, b_mines: 4, b_buggy: 1, b_tank: 1 };
     const brickM = new T.MeshStandardMaterial({ color: 0x8a5a44, roughness: 0.95 }), mortarM = new T.MeshStandardMaterial({ color: 0x5c5a56, roughness: 1 }), portM = new T.MeshBasicMaterial({ color: 0x0a0a0a });
     const gunM = new T.MeshStandardMaterial({ color: 0x3a4048, roughness: 0.5, metalness: 0.6 }), teamMs = TEAM_COL.map(c => new T.MeshStandardMaterial({ color: c, emissive: c, emissiveIntensity: 0.7 }));
@@ -1077,6 +1135,14 @@
         }
       }
       const tg = ai.target; let wx = 0, wz = 0, f1 = false, f2 = false, seen = false;
+      // capture mode: every few seconds pick a beacon worth walking to, one the team does not hold yet if there is one
+      if (beacons.length) {
+        ai.goalT = (ai.goalT || 0) - dt;
+        if (ai.goalT <= 0 || !ai.goal) {
+          ai.goalT = 3 + Math.random() * 4; let best = 1e9;
+          for (const b of beacons) { const d = Math.hypot(b.x - u.pos.x, b.z - u.pos.z) + (b.owner === u.team ? 260 : 0) + Math.random() * 90; if (d < best) { best = d; ai.goal = b; } }
+        }
+      }
       if (tg) {
         const dx = tg.pos.x - u.pos.x, dz = tg.pos.z - u.pos.z, dist = Math.hypot(dx, dz) || 1;
         const los = sees(u, tg); seen = los;
@@ -1104,13 +1170,26 @@
           centerOf(tg, u.aim); turnToward(u, Math.atan2(wx, wz), dt);
         }
       }
+      if (ai.goal && !u.attach) {
+        const b = ai.goal, gdx = b.x - u.pos.x, gdz = b.z - u.pos.z, gd = Math.hypot(gdx, gdz), tdist = tg ? Math.hypot(tg.pos.x - u.pos.x, tg.pos.z - u.pos.z) : 1e9;
+        if (gd > BR * 0.5) {
+          // head for the beacon unless an enemy is right on top of us; the guns keep tracking whatever is in view
+          if (!(seen && tdist < 40)) {
+            let gx = b.x, gz = b.z;
+            if (gd > 70) { if (!ai.node || Math.hypot(ai.node.x - u.pos.x, ai.node.z - u.pos.z) < 12) { if (ai.node) ai.prev = ai.node; ai.node = pickNode(u.pos, ai.prev, b.x, b.z); } if (ai.node) { gx = ai.node.x; gz = ai.node.z; } }
+            const l2 = Math.hypot(gx - u.pos.x, gz - u.pos.z) || 1; wx = (gx - u.pos.x) / l2; wz = (gz - u.pos.z) / l2;
+            if (!seen) turnToward(u, Math.atan2(wx, wz), dt);
+          }
+        } else if (!seen) { wx = 0; wz = 0; }
+        else { const k = gd > BR * 0.35 ? 0.8 : 0; wx = wx * 0.5 + gdx / (gd || 1) * k; wz = wz * 0.5 + gdz / (gd || 1) * k; }   // fight from inside the circle
+      }
       // gun ports: with an enemy in view and a free wall close by that faces it, step up and shoot through the wall for a while
       ai.wallCd = (ai.wallCd || 0) - dt;
       if (u.attach) {
         const a = u.attach; ai.wallT -= dt; wx = 0; wz = 0;
         ai.blind = seen ? 0 : (ai.blind || 0) + dt;
         if (!tg || (tg.pos.x - a.cx) * a.nx + (tg.pos.z - a.cz) * a.nz < 4 || ai.blind > 1.5 || ai.wallT <= 0 || u.hp < ai.wallHp - 200) { detach(u); ai.wallCd = 7 + Math.random() * 7; }
-      } else if (tg && ai.wallCd <= 0 && !u.hasSaw && u.onGround) {
+      } else if (tg && ai.wallCd <= 0 && !u.hasSaw && u.onGround && !ai.goal) {
         ai.wallLook = (ai.wallLook || 0) - dt;
         if (ai.wallLook <= 0) {
           ai.wallLook = 1; ai.wall = null; let best = 42;
@@ -1176,7 +1255,7 @@
     $('sh-row').hidden = !player.maxShield; $('fuel-row').hidden = !player.hasJump; $('boost-row').hidden = !player.hasBoost;
     $('btn-boost').hidden = !player.hasBoost; $('btn-jump').hidden = !player.hasJump; $('btn-next').hidden = true; $('btn-saw').hidden = !player.hasSaw; $('btn-lock').hidden = true;
     $('btn-alt').hidden = !player.mech.weapons.some(w => w.group === 1);
-    $('feed').innerHTML = ''; $('score-goal').textContent = bossTeam < 0 ? 'Most kills wins' : bossTeam === 0 ? 'Survive until time runs out' : 'Destroy ' + giantUnit.name.replace(/^The /, 'the ') + ' in time';
+    $('feed').innerHTML = ''; $('score-goal').textContent = gm === 'capture' ? 'Hold 3 beacons. First to ' + CAP_GOAL : bossTeam < 0 ? 'Most kills wins' : bossTeam === 0 ? 'Survive until time runs out' : 'Destroy ' + giantUnit.name.replace(/^The /, 'the ') + ' in time';
     $('bossbar').hidden = !giantUnit; if (giantUnit) { $('boss-name').textContent = giantUnit.isPlayer ? 'You are the giant' : giantUnit.name; $('bossbar').className = giantUnit.team === 0 ? 'ally' : ''; }
     let supShown = -1;
     const radar = $('radar'), rg = radar.getContext('2d');
@@ -1237,6 +1316,11 @@
         let rx = -(dx * cs - dz * sn) * k, ry = -(dx * sn + dz * cs) * k; const rl = Math.hypot(rx, ry); if (rl > R - 5) { rx *= (R - 5) / rl; ry *= (R - 5) / rl; }
         rg.fillStyle = u.isPlayer ? '#ffffff' : u.team === 0 ? '#35c8ff' : '#ff4a3a'; rg.beginPath(); rg.arc(R + rx, R + ry, u.isPlayer ? 3.5 : 3, 0, 7); rg.fill();
       }
+      beacons.forEach((b, i) => {
+        const col = b.owner === 0 ? '#35c8ff' : b.owner === 1 ? '#ff4a3a' : '#c9d2da'; bDots.children[i].style.background = col;
+        const dx = b.x - player.pos.x, dz = b.z - player.pos.z; let rx = -(dx * cs - dz * sn) * k, ry = -(dx * sn + dz * cs) * k; const rl = Math.hypot(rx, ry); if (rl > R - 6) { rx *= (R - 6) / rl; ry *= (R - 6) / rl; }
+        rg.strokeStyle = col; rg.lineWidth = 2; rg.strokeRect(R + rx - 4, R + ry - 4, 8, 8);
+      });
     }
 
     function finish(forfeit) {
@@ -1244,7 +1328,7 @@
       // with a giant on the field the only question is whether it is still standing at the end
       const win = !forfeit && (giantUnit ? (giantUnit.alive ? bossTeam === 0 : bossTeam === 1) : score[0] > score[1]), draw = !forfeit && !giantUnit && !L && score[0] === score[1];
       const credits = L ? Math.round(win ? L.pay : player.kills * 30 + player.dmg / 60) : forfeit ? Math.round(player.kills * 40 + player.dmg / 40) : Math.round((120 + player.kills * 70 + player.dmg / 25 + (win ? 350 : draw ? 120 : 0)) * DIFF.pay);
-      onEnd({ mode: gm, level: L, bossTeam, win, draw, forfeit, credits, kills: player.kills, deaths: player.deaths, dmg: Math.round(player.dmg), score: score.slice() });
+      onEnd({ mode: gm, level: L, bossTeam, win, draw, forfeit, credits, kills: player.kills, deaths: player.deaths, dmg: Math.round(player.dmg), score: score.slice(), time: Math.round(time), streak: player.best || 0, stuns: player.stuns || 0, grabs: player.grabs || 0, map: city.map, difficulty: save.difficulty || 'normal' });
     }
 
     return {
@@ -1266,12 +1350,13 @@
           if (d < min && d > 0.01) { const p = (min - d) / 2; a.pos.x -= dx / d * p; a.pos.z -= dz / d * p; b.pos.x += dx / d * p; b.pos.z += dz / d * p; }
         }
         city.traffic.update(dt, units, carBoom); updateCarFires(dt); city.demolition.update(dt, fx, crushUnder, rumble);
+        if (beacons.length) updateBeacons(dt);
         updateBuild(dt); updateShots(dt); fx.update(dt); city.update(player.pos); updateHud(dt);
-        if (timeLeft <= 0 || bossDown) finish(false);
+        if (timeLeft <= 0 || bossDown || (beacons.length && (score[0] >= CAP_GOAL || score[1] >= CAP_GOAL))) finish(false);
       },
       resize() { camera.aspect = engine.w / engine.h; camera.updateProjectionMatrix(); },
       forfeit() { finish(true); },
-      debug: { build: (id, u) => { const w = u || player, had = w.bricks; w.bricks = 999; const ok = build(w, MG.CATALOG[id]); w.bricks = had; return ok; }, bricks: v => { if (v !== undefined) player.bricks = v; return player.bricks; }, structs, end: () => { timeLeft = 0; }, super: v => { if (v !== undefined) { player.sup.uses = v; player.sup.cool = 0; } return player.sup.uses; }, score, damage, units, traffic: city.traffic, demolition: city.demolition, cols, cam: () => ({ camYaw, camPitch, pos: camera.position.toArray(), pivot: pivot.toArray(), topY: player.mech.topY }) }
+      debug: { build: (id, u) => { const w = u || player, had = w.bricks; w.bricks = 999; const ok = build(w, MG.CATALOG[id]); w.bricks = had; return ok; }, bricks: v => { if (v !== undefined) player.bricks = v; return player.bricks; }, structs, beacons, end: () => { timeLeft = 0; }, super: v => { if (v !== undefined) { player.sup.uses = v; player.sup.cool = 0; } return player.sup.uses; }, score, damage, units, traffic: city.traffic, demolition: city.demolition, cols, cam: () => ({ camYaw, camPitch, pos: camera.position.toArray(), pivot: pivot.toArray(), topY: player.mech.topY }) }
     };
   };
 })(window.MG);

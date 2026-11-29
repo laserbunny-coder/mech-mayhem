@@ -117,16 +117,29 @@
   }
 
   MG.buildCity = function (scene, engine, map) {
-    const carrier = map === 'carrier', halfX = carrier ? 64 : MG.ARENA.half;
+    // three places to fight: the city, the flight deck of an aircraft carrier, and the back of a starship
+    const carrier = map === 'carrier', ship = map === 'ship', deck = carrier || ship, halfX = carrier ? 64 : ship ? 78 : MG.ARENA.half;
     const rnd = rng(20261127);
     const colliders = [];
     const half = MG.ARENA.half;
-    scene.background = new T.Color(0xbcd4e6);
-    scene.fog = carrier ? new T.Fog(0xc9dcea, 320, 1500) : new T.Fog(0xc3d6e4, 220, 760);
+    scene.background = new T.Color(ship ? 0x04060b : 0xbcd4e6);
+    scene.fog = ship ? new T.Fog(0x04060b, 500, 2600) : carrier ? new T.Fog(0xc9dcea, 320, 1500) : new T.Fog(0xc3d6e4, 220, 760);
     scene.environment = engine.env;
-    scene.add(engine.makeSky());
+    const pulses = [];
+    if (!ship) scene.add(engine.makeSky());
+    else {
+      // deep space: stars all round, a ringed planet off the port side and a small moon
+      const sp = new Float32Array(2400 * 3);
+      for (let i = 0; i < 2400; i++) { const a = rnd() * Math.PI * 2, y = rnd() * 2 - 1, r = Math.sqrt(1 - y * y); sp[i * 3] = Math.cos(a) * r * 1700; sp[i * 3 + 1] = y * 1700; sp[i * 3 + 2] = Math.sin(a) * r * 1700; }
+      const sg = new T.BufferGeometry(); sg.setAttribute('position', new T.BufferAttribute(sp, 3));
+      scene.add(new T.Points(sg, new T.PointsMaterial({ color: 0xffffff, size: 3.2, sizeAttenuation: false, fog: false })));
+      const planetTex = canvasTex(256, 128, (g, w) => { for (let y = 0; y < 128; y++) { const v = 0.5 + 0.5 * Math.sin(y * 0.19) * Math.sin(y * 0.07 + 1); g.fillStyle = 'rgb(' + Math.round(190 + 50 * v) + ',' + Math.round(130 + 50 * v) + ',' + Math.round(90 + 30 * v) + ')'; g.fillRect(0, y, w, 1); } for (let i = 0; i < 40; i++) { g.fillStyle = 'rgba(120,70,50,0.25)'; g.beginPath(); g.ellipse(rnd() * w, rnd() * 128, 8 + rnd() * 26, 2 + rnd() * 4, 0, 0, 7); g.fill(); } });
+      const planet = new T.Mesh(new T.SphereGeometry(420, 40, 24), new T.MeshBasicMaterial({ map: planetTex, fog: false })); planet.position.set(-1150, 260, -700); planet.rotation.z = 0.3; scene.add(planet);
+      const ring = new T.Mesh(new T.RingGeometry(520, 760, 64), new T.MeshBasicMaterial({ color: 0xd9c2a0, transparent: true, opacity: 0.45, side: T.DoubleSide, fog: false })); ring.position.copy(planet.position); ring.rotation.set(1.25, 0.2, 0); scene.add(ring);
+      const moon = new T.Mesh(new T.SphereGeometry(60, 20, 14), new T.MeshBasicMaterial({ color: 0xaab4c0, fog: false })); moon.position.set(900, 520, 600); scene.add(moon);
+    }
 
-    const hemi = new T.HemisphereLight(0xcfe4ff, 0x6f6a5e, 0.6); scene.add(hemi);
+    const hemi = new T.HemisphereLight(ship ? 0xb8c8ff : 0xcfe4ff, ship ? 0x3a3f55 : 0x6f6a5e, ship ? 0.75 : 0.6); scene.add(hemi);
     const sun = new T.DirectionalLight(0xfff1d6, 1.35);
     sun.castShadow = true; const sz = engine.touch ? 1024 : 2048; sun.shadow.mapSize.set(sz, sz);
     const sc = sun.shadow.camera; sc.left = -95; sc.right = 95; sc.top = 95; sc.bottom = -95; sc.near = 10; sc.far = 520; sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.05;
@@ -185,13 +198,35 @@
       }
       g.setLineDash([]);
     };
-    const gt = canvasTex(2048, 2048, carrier ? drawDeck : drawCity);
+    // the starship's hull: dark plating, panel seams and strips of running lights
+    const drawShip = (g, w) => {
+      const kx = w / (halfX * 2 + 10), kz = w / (half * 2 + 10), X = x => w / 2 + x * kx, Z = z => w / 2 + z * kz;
+      g.fillStyle = '#2a2e36'; g.fillRect(0, 0, w, w);
+      for (let i = 0; i < 9000; i++) { g.fillStyle = rnd() > 0.5 ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.1)'; g.fillRect(rnd() * w, rnd() * w, 6, 2); }
+      g.strokeStyle = 'rgba(0,0,0,0.45)'; g.lineWidth = 3;
+      for (let x = -halfX; x <= halfX; x += 13) { g.beginPath(); g.moveTo(X(x), 0); g.lineTo(X(x), w); g.stroke(); }
+      for (let z = -half; z <= half; z += 21) { g.beginPath(); g.moveTo(0, Z(z)); g.lineTo(w, Z(z)); g.stroke(); }
+      for (let i = 0; i < 70; i++) { g.fillStyle = rnd() > 0.5 ? 'rgba(70,80,96,0.5)' : 'rgba(20,22,28,0.5)'; g.fillRect(X(-halfX + Math.floor(rnd() * 12) * 13), Z(-half + Math.floor(rnd() * 22) * 21), 13 * kx, 21 * kz); }
+      // running lights down the three lanes and across at every beacon line
+      g.fillStyle = '#39e6ff'; [-40, 0, 40].forEach(x => { for (let z = -half + 8; z < half - 8; z += 14) g.fillRect(X(x) - 3, Z(z), 6, 7 * kz); });
+      g.fillStyle = '#ffb428'; [-168, -84, 0, 84, 168].forEach(z => g.fillRect(X(-halfX + 6), Z(z) - 3, (halfX * 2 - 12) * kx, 6));
+      g.strokeStyle = '#ffb428'; g.lineWidth = 8; g.strokeRect(X(-halfX) + 6, Z(-half) + 6, halfX * 2 * kx - 12, half * 2 * kz - 12);
+    };
+    const gt = canvasTex(2048, 2048, carrier ? drawDeck : ship ? drawShip : drawCity);
     gt.anisotropy = engine.renderer.capabilities.getMaxAnisotropy();
     const span = N * PITCH + 120;
-    const ground = new T.Mesh(carrier ? new T.PlaneGeometry(halfX * 2 + 10, half * 2 + 10) : new T.PlaneGeometry(span, span), new T.MeshStandardMaterial({ map: gt, roughness: 0.92, metalness: 0.02 }));
+    const ground = new T.Mesh(deck ? new T.PlaneGeometry(halfX * 2 + 10, half * 2 + 10) : new T.PlaneGeometry(span, span), new T.MeshStandardMaterial({ map: gt, roughness: ship ? 0.6 : 0.92, metalness: ship ? 0.35 : 0.02 }));
     ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
     const outer = new T.Mesh(new T.PlaneGeometry(4000, 4000), carrier ? new T.MeshStandardMaterial({ color: 0x1d5a86, roughness: 0.28, metalness: 0.35, envMapIntensity: 1.4 }) : new T.MeshStandardMaterial({ color: 0x565b5e, roughness: 1 }));
-    outer.rotation.x = -Math.PI / 2; outer.position.y = carrier ? -24 : -0.15; scene.add(outer);
+    outer.rotation.x = -Math.PI / 2; outer.position.y = carrier ? -24 : -0.15; if (!ship) scene.add(outer);
+    if (ship) {
+      // the ship itself: a long armoured body, a wedge of a bow and four glowing engines at the stern
+      const hullM = new T.MeshStandardMaterial({ color: 0x3b4350, roughness: 0.55, metalness: 0.55 }), glowM = new T.MeshBasicMaterial({ color: 0x59d8ff, fog: false });
+      const body = new T.Mesh(new T.BoxGeometry(halfX * 2 + 9.6, 30, half * 2 + 9.6), hullM); body.position.y = -15.05; scene.add(body);
+      const belly = new T.Mesh(new T.BoxGeometry(halfX * 1.3, 40, half * 1.7), hullM); belly.position.y = -48; scene.add(belly);
+      const bow = new T.Mesh(new T.CylinderGeometry(halfX * 0.98, halfX * 0.98, 30, 3), hullM); bow.rotation.y = Math.PI; bow.scale.z = 2.2; bow.position.set(0, -15.05, -half - halfX * 1.05); scene.add(bow);
+      [[-48, -8], [48, -8], [-22, -42], [22, -42]].forEach(e => { const n = new T.Mesh(new T.CylinderGeometry(15, 18, 40, 14), hullM); n.rotation.x = Math.PI / 2; n.position.set(e[0], e[1] - 10, half + 22); scene.add(n); const f = new T.Mesh(new T.CylinderGeometry(12, 3, 70, 14, 1, true), new T.MeshBasicMaterial({ color: 0x59d8ff, transparent: true, opacity: 0.55, blending: T.AdditiveBlending, depthWrite: false, side: T.DoubleSide, fog: false })); f.rotation.x = Math.PI / 2; f.position.set(e[0], e[1] - 10, half + 76); scene.add(f); const d = new T.Mesh(new T.CircleGeometry(12, 14), glowM); d.position.set(e[0], e[1] - 10, half + 42.2); scene.add(d); });
+    }
     if (carrier) {
       // the ship under the deck
       const hullM = new T.MeshStandardMaterial({ color: 0x5c6369, roughness: 0.7, metalness: 0.3 });
@@ -321,7 +356,7 @@
     }
     const treeSpots = [];
     let blockN = 0;
-    if (!carrier) for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) {
+    if (!deck) for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) {
       const cx = (i - 2) * PITCH, cz = (j - 2) * PITCH;
       if (i === 2 && j === 2) continue;
       if (parks.has(i + ',' + j)) {
@@ -346,7 +381,7 @@
       if (rnd() > 0.5) mesh(boxWorldUV(w * 0.6, h * 0.25, d * 0.6, st.tile), st.mat, cx, h * 1.125, cz, false);
     }
     // distant skyline outside the walls, just for depth
-    if (!carrier) for (let n = 0; n < 46; n++) {
+    if (!deck) for (let n = 0; n < 46; n++) {
       const a = n / 46 * Math.PI * 2 + rnd() * 0.1, r = half + 70 + rnd() * 200;
       tower(Math.cos(a) * r, Math.sin(a) * r, 30 + rnd() * 30, 30 + rnd() * 30, 50 + rnd() * 170, false);
     }
@@ -359,7 +394,7 @@
       const s = new T.Mesh(new T.BoxGeometry(w + 0.1, 0.5, d + 0.1), stripe); s.position.set(x, h - 0.6, z); scene.add(s);
       colliders.push({ minX: x - w / 2, maxX: x + w / 2, minZ: z - d / 2, maxZ: z + d / 2, h });
     }
-    if (!carrier) {
+    if (!deck) {
     [[-16, -14, 12, 3], [16, 14, 12, 3], [-15, 16, 3, 12], [15, -16, 3, 12]].forEach(b => barrier(b[0], b[1], b[2], b[3], 5.5));
     const mon = new T.Mesh(new T.CylinderGeometry(3.2, 4, 3, 8), concrete); mon.position.set(0, 1.5, 0); mon.castShadow = true; scene.add(mon);
     const obelisk = new T.Mesh(new T.CylinderGeometry(0.6, 1.8, 16, 4), new T.MeshStandardMaterial({ color: 0xd8d2c0, metalness: 0.7, roughness: 0.25 })); obelisk.position.set(0, 11, 0); obelisk.castShadow = true; scene.add(obelisk);
@@ -376,6 +411,34 @@
     [[0, -half - 3, half * 2 + 12, 6], [0, half + 3, half * 2 + 12, 6], [-half - 3, 0, 6, half * 2 + 12], [half + 3, 0, 6, half * 2 + 12]].forEach(w => {
       const m = new T.Mesh(new T.BoxGeometry(w[2], 14, w[3]), wallMat); m.position.set(w[0], 7, w[1]); m.receiveShadow = true; scene.add(m);
     });
+    } else if (ship) {
+      // ---------- starship ----------
+      const shipD = new T.MeshStandardMaterial({ color: 0x2b313b, roughness: 0.5, metalness: 0.6 }), cyan = new T.MeshBasicMaterial({ color: 0x59e6ff }), amber = new T.MeshBasicMaterial({ color: 0xffb428 });
+      // towers of the superstructure: shoot them enough and they come down like any building
+      function spire(cx, cz, w, d) {
+        const st = ST.fins[0], st2 = ST.mirror[0], h = 26 + Math.floor(rnd() * 3) * 9;
+        block(cx, cz, w, d, 0, h, st, true); block(cx, cz, w * 0.7, d * 0.7, h, 10, st2, true);
+        mesh(new T.CylinderGeometry(0.4, 0.8, 16, 6), shipD, cx, h + 18, cz, false); mesh(new T.SphereGeometry(1.1, 8, 6), cyan, cx, h + 26.5, cz, false);
+      }
+      function pod(cx, cz, w, d) { block(cx, cz, w, d, 0, 7 + Math.floor(rnd() * 2) * 5, pickOf(ST.grid), true); }
+      [[-58, -120, 22, 30], [58, -40, 22, 34], [-58, 50, 22, 34], [58, 130, 22, 30]].forEach(c => build(spire, c[0], c[1], c[2], c[3]));
+      [[-60, -205, 14, 12], [22, -130, 13, 16], [-22, -44, 13, 16], [20, 42, 13, 16], [-20, 128, 13, 16], [60, 205, 14, 12], [58, -150, 14, 14], [-58, -30, 14, 14], [58, 40, 14, 14], [-58, 150, 14, 14], [-20, -126, 12, 12], [20, 126, 12, 12]].forEach(c => build(pod, c[0], c[1], c[2], c[3]));
+      [[0, -126, 14, 2.6], [0, 126, 14, 2.6], [-40, -168, 2.6, 14], [40, 168, 2.6, 14], [40, -20, 14, 2.6], [-40, 20, 14, 2.6], [0, -42, 2.6, 14], [0, 42, 2.6, 14], [-40, 100, 14, 2.6], [40, -100, 14, 2.6], [0, -212, 16, 2.6], [0, 212, 16, 2.6]].forEach(b => barrier(b[0], b[1], b[2], b[3], 5.5));
+      // defence lasers along both rails that fire off into space in turn
+      [[-halfX + 5, -190], [halfX - 5, -100], [-halfX + 5, -10], [halfX - 5, 80], [-halfX + 5, 170], [halfX - 5, -200], [-halfX + 5, 100], [halfX - 5, 190]].forEach((t, i) => {
+        const sd = t[0] < 0 ? -1 : 1, g = new T.Group(); g.position.set(t[0], 0, t[1]); scene.add(g);
+        const base = new T.Mesh(new T.CylinderGeometry(3, 3.8, 5, 10), shipD); base.position.y = 2.5; base.castShadow = true; g.add(base);
+        const head = new T.Group(); head.position.y = 6.5; head.rotation.z = -sd * 0.9; g.add(head);
+        const brl = new T.Mesh(new T.CylinderGeometry(0.9, 1.3, 13, 8), shipD); brl.position.y = 5; head.add(brl);
+        const tip = new T.Mesh(new T.SphereGeometry(1.2, 8, 6), i % 2 ? amber : cyan); tip.position.y = 11.8; head.add(tip);
+        const bm = new T.Mesh(new T.CylinderGeometry(0.7, 0.7, 1600, 6, 1, true), new T.MeshBasicMaterial({ color: i % 2 ? 0xffb428 : 0x59e6ff, transparent: true, opacity: 0, blending: T.AdditiveBlending, depthWrite: false, fog: false })); bm.position.y = 812; head.add(bm);
+        pulses.push({ m: bm.material, ph: i * 1.37 });
+        colliders.push({ minX: t[0] - 3.5, maxX: t[0] + 3.5, minZ: t[1] - 3.5, maxZ: t[1] + 3.5, h: 6 });
+      });
+      const rail = new T.MeshStandardMaterial({ color: 0x59e6ff, emissive: 0x1a6f80, roughness: 0.5 });
+      [[0, -half - 4.2, halfX * 2 + 9, 1], [0, half + 4.2, halfX * 2 + 9, 1], [-halfX - 4.2, 0, 1, half * 2 + 9], [halfX + 4.2, 0, 1, half * 2 + 9]].forEach(w => { const m = new T.Mesh(new T.BoxGeometry(w[2], 1.6, w[3]), rail); m.position.set(w[0], 0.8, w[1]); scene.add(m); });
+      // two escorts flying alongside
+      [[-420, 40, -150], [520, -60, 260]].forEach(e => { const g = new T.Group(); g.position.set(e[0], e[1], e[2]); scene.add(g); const add = (w, h, d, y, z) => { const m = new T.Mesh(new T.BoxGeometry(w, h, d), shipD); m.position.set(0, y, z); g.add(m); }; add(40, 18, 220, 0, 0); add(22, 12, 70, 14, 20); add(60, 4, 50, 0, 70); const f = new T.Mesh(new T.CircleGeometry(8, 12), cyan); f.position.set(0, 0, 110.5); g.add(f); });
     } else {
       // ---------- aircraft carrier ----------
       const navy = new T.MeshStandardMaterial({ color: 0x8c949b, roughness: 0.55, metalness: 0.45 }), navyD = new T.MeshStandardMaterial({ color: 0x4d545a, roughness: 0.6, metalness: 0.4 });
@@ -435,7 +498,7 @@
     });
     crowns.castShadow = true; scene.add(trunks); scene.add(crowns);
     // traffic: little cars drive the streets and can be crushed or shot, purely for fun
-    const carCount = carrier ? 0 : engine.touch ? 50 : 110;
+    const carCount = deck ? 0 : engine.touch ? 50 : 110;
     const carMat = new T.MeshStandardMaterial({ metalness: 0.6, roughness: 0.3 });
     const cars = new T.InstancedMesh(new T.BoxGeometry(1.9, 0.9, 4.4), carMat, carCount);
     const cabins = new T.InstancedMesh(new T.BoxGeometry(1.7, 0.7, 2.2), new T.MeshStandardMaterial({ color: 0x1b2430, metalness: 0.8, roughness: 0.15 }), carCount);
@@ -480,7 +543,7 @@
     list.forEach(placeCar); dummy.scale.set(1, 1, 1);
     cars.castShadow = true; [cars, cabins, wheels, hubs, headL, tailL].forEach(m => scene.add(m));
     // people on the pavements: they stroll along, and run when a mech stomps close
-    const pedCount = carrier ? 0 : engine.touch ? 40 : 90, peds = [];
+    const pedCount = deck ? 0 : engine.touch ? 40 : 90, peds = [];
     const pedBody = new T.InstancedMesh(new T.BoxGeometry(0.55, 1.15, 0.36), new T.MeshStandardMaterial({ roughness: 0.9 }), pedCount);
     const pedHead = new T.InstancedMesh(new T.BoxGeometry(0.36, 0.38, 0.36), new T.MeshStandardMaterial({ roughness: 0.9 }), pedCount);
     const pedCols = [0x2d4a7a, 0x7a2d2d, 0x2f6b45, 0xc9c4b8, 0x3a3a40, 0xb8862f, 0x6a3f7a], skin = [0xe8c39e, 0xc68e5e, 0x8a5a3c, 0xf1d3b3];
@@ -551,7 +614,8 @@
 
     // street intersections double as waypoints for the AI
     const nodes = [];
-    if (carrier) { for (const x of [-30, 2, 32]) for (let z = -210; z <= 210; z += 42) nodes.push({ x, z }); }
+    if (ship) { for (const x of [-40, 0, 40]) for (let z = -210; z <= 210; z += 42) nodes.push({ x, z }); }
+    else if (carrier) { for (const x of [-30, 2, 32]) for (let z = -210; z <= 210; z += 42) nodes.push({ x, z }); }
     else for (let i = 0; i <= N; i++) for (let j = 0; j <= N; j++) nodes.push({ x: (i - N / 2) * PITCH, z: (j - N / 2) * PITCH });
 
     // ---------- knocking buildings down ----------
@@ -698,8 +762,9 @@
     };
 
     return {
-      colliders, nodes, half, halfX, map: carrier ? 'carrier' : 'city', spawnX: carrier ? [-22, 22, -44, 8, 0] : [-45, 45, -135, 135, 0], traffic, demolition,
-      update(focus) { sun.position.copy(focus).add(sunOffset); sun.target.position.copy(focus); sun.target.updateMatrixWorld(); }
+      beacons: ship ? [[0, -168], [40, -84], [0, 0], [-40, 84], [0, 168]] : carrier ? [[2, -168], [2, -84], [2, 0], [2, 84], [2, 168]] : [[-135, -135], [135, -135], [45, 0], [-135, 135], [135, 135]],
+      colliders, nodes, half, halfX, map: ship ? 'ship' : carrier ? 'carrier' : 'city', spawnX: ship ? [-20, 20, -40, 40, 0] : carrier ? [-22, 22, -44, 8, 0] : [-45, 45, -135, 135, 0], traffic, demolition,
+      update(focus) { if (pulses.length) { const t = performance.now() / 1000; for (const p of pulses) { const k = (t * 0.35 + p.ph) % 4; p.m.opacity = k < 0.35 ? 0.85 * (1 - k / 0.35) : 0; } } sun.position.copy(focus).add(sunOffset); sun.target.position.copy(focus); sun.target.updateMatrixWorld(); }
     };
   };
 

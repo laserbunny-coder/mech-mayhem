@@ -244,9 +244,9 @@ window.MG = window.MG || {};
     { name: 'Deck sweep', desc: 'Clear the flight deck of the carrier. The red team has better guns now.', map: 'carrier', allies: 3, foes: 4, tier: 1, skill: 0, dmg: 0.9, time: 200, pay: 500 },
     { name: 'Outnumbered', desc: 'Two wingmen against four red mechs.', map: 'city', allies: 2, foes: 4, tier: 1, skill: 0.05, dmg: 1, time: 200, pay: 650 },
     { name: 'The Warden', desc: 'Boss. A giant guards the city with two escorts. Destroy the Warden in five minutes.', map: 'city', allies: 3, foes: 2, tier: 1, skill: 0, dmg: 0.9, time: 300, pay: 1200, boss: { name: 'The Warden', hp: 5 } },
-    { name: 'Carrier assault', desc: 'Heavier red mechs hold the carrier.', map: 'carrier', allies: 3, foes: 4, tier: 2, skill: 0.1, dmg: 1.1, time: 200, pay: 800 },
+    { name: 'Among the stars', desc: 'Heavier red mechs hold a starship in deep space.', map: 'ship', allies: 3, foes: 4, tier: 2, skill: 0.1, dmg: 1.1, time: 200, pay: 800 },
     { name: 'Hard rain', desc: 'Two wingmen, four well armed enemies, and they hit harder.', map: 'city', allies: 2, foes: 4, tier: 2, skill: 0.15, dmg: 1.2, time: 220, pay: 950 },
-    { name: 'Last stand', desc: 'Five against your three on the open deck.', map: 'carrier', allies: 2, foes: 5, tier: 3, skill: 0.15, dmg: 1.2, time: 220, pay: 1100 },
+    { name: 'Boarding party', desc: 'Five against your three on the back of a starship.', map: 'ship', allies: 2, foes: 5, tier: 3, skill: 0.15, dmg: 1.2, time: 220, pay: 1100 },
     { name: 'Iron wall', desc: 'The best pilots the red team has, five of them.', map: 'city', allies: 3, foes: 5, tier: 3, skill: 0.22, dmg: 1.3, time: 240, pay: 1300 },
     { name: 'The Colossus', desc: 'Final boss. The biggest giant of all, with three escorts. Destroy it in five minutes to finish the campaign.', map: 'city', allies: 3, foes: 3, tier: 3, skill: 0.15, dmg: 1.15, time: 300, pay: 3000, boss: { name: 'The Colossus', hp: 8 } }
   ];

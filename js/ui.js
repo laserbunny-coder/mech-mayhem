@@ -245,18 +245,70 @@
   }
   $('btn-controls').addEventListener('click', () => showControls(false));
   const DIFFS = [['easy', 'Easy', 'Weaker enemies that hit softer. Pays less.'], ['normal', 'Normal', 'A fair fight.'], ['hard', 'Hard', 'Better armed enemies that hit harder. Pays more.']];
-  const MAPS = [['city', 'City', 'Streets and towers. Knock buildings down for bricks.'], ['carrier', 'Aircraft carrier', 'A long open flight deck at sea. Cover is jets, containers and the bridge tower.']];
+  const MAPS = [['city', 'City', 'Streets and towers. Knock buildings down for bricks.'], ['carrier', 'Aircraft carrier', 'A long open flight deck at sea. Cover is jets, containers and the bridge tower.'], ['ship', 'Starship', 'The back of a warship in deep space, with defence lasers firing from the rails. Cover is towers, cargo pods and barriers.']];
   function mapRow() {
-    const cur = save.map === 'carrier' ? 'carrier' : 'city';
+    const cur = MAPS.some(m => m[0] === save.map) ? save.map : 'city';
     return '<div class="diff">' + MAPS.map(d => '<button type="button" data-act="map" data-d="' + d[0] + '"' + (d[0] === cur ? ' class="on" aria-pressed="true"' : ' aria-pressed="false"') + '>' + d[1] + '</button>').join('') + '</div><p class="diffnote">' + MAPS.find(d => d[0] === cur)[2] + '</p>';
   }
   function diffRow() {
     const cur = save.difficulty || 'normal';
     return '<div class="diff">' + DIFFS.map(d => '<button type="button" data-act="diff" data-d="' + d[0] + '"' + (d[0] === cur ? ' class="on" aria-pressed="true"' : ' aria-pressed="false"') + '>' + d[1] + '</button>').join('') + '</div><p class="diffnote">' + DIFFS.find(d => d[0] === cur)[2] + '</p>';
   }
+  // ---------- medals and records ----------
+  // each medal: id, name, how to earn it, and a test against this battle's result (r) and the running records (R)
+  const MEDALS = [
+    ['first', 'First victory', 'Win any battle.', (r, R) => r.win],
+    ['vet', 'Veteran', 'Win 10 battles.', (r, R) => R.wins >= 10],
+    ['legend', 'Legend', 'Win 50 battles.', (r, R) => R.wins >= 50],
+    ['ace', 'Ace', 'Destroy 10 mechs in one battle.', (r, R) => r.kills >= 10],
+    ['streak', 'On a roll', 'Destroy 6 mechs in a row without being destroyed.', (r, R) => r.streak >= 6],
+    ['clean', 'Untouchable', 'Win a battle without being destroyed once.', (r, R) => r.win && r.deaths === 0],
+    ['hard', 'Hard as nails', 'Win a Free battle on Hard.', (r, R) => r.win && r.mode === 'free' && r.difficulty === 'hard'],
+    ['slayer', 'Giant slayer', 'Help bring down the giant in a Giant hunt.', (r, R) => r.win && r.mode === 'boss' && r.bossTeam === 1],
+    ['quick', 'Quick work', 'Bring down the giant in under two minutes.', (r, R) => r.win && r.mode === 'boss' && r.bossTeam === 1 && r.time < 120],
+    ['giant', 'Last one standing', 'Win a Giant hunt as the giant.', (r, R) => r.win && r.mode === 'boss' && r.bossTeam === 0],
+    ['keeper', 'Beacon keeper', 'Win a Capture battle.', (r, R) => r.win && r.mode === 'capture'],
+    ['sweep', 'Clean sweep', 'Win Capture with the red team under 25 points.', (r, R) => r.win && r.mode === 'capture' && r.score[1] < 25],
+    ['warden', 'Warden down', 'Beat campaign level 5.', (r, R) => (save.campaign || 0) >= 5],
+    ['colossus', 'Colossus down', 'Finish the campaign.', (r, R) => (save.campaign || 0) >= MG.CAMPAIGN.length],
+    ['stars', 'Star pilot', 'Earn all 30 campaign stars.', (r, R) => starTotal() >= MG.CAMPAIGN.length * 3],
+    ['space', 'Spacewalker', 'Win a battle on the Starship.', (r, R) => r.win && r.map === 'ship'],
+    ['stun', 'Hammer time', 'Stun 10 enemies with a thrown hammer.', (r, R) => R.stuns >= 10],
+    ['reel', 'Reel them in', 'Grab 10 enemies with the grapple claw.', (r, R) => R.grabs >= 10]
+  ];
+  const MEDAL_PAY = 150;
+  function recs() { const R = save.records || (save.records = {}); ['battles', 'wins', 'kills', 'bestKills', 'bestDmg', 'bestStreak', 'stuns', 'grabs', 'bestCapture'].forEach(k => { R[k] = R[k] || 0; }); R.stars = R.stars || {}; R.medals = R.medals || []; return R; }
+  function starTotal() { const s = recs().stars; return Object.keys(s).reduce((a, k) => a + s[k], 0); }
+  // folds one finished battle into the records and returns the names of any medals it earned
+  function recordBattle(r) {
+    const R = recs(); if (r.forfeit) return [];
+    R.battles++; if (r.win) R.wins++; R.kills += r.kills; R.stuns += r.stuns; R.grabs += r.grabs;
+    R.bestKills = Math.max(R.bestKills, r.kills); R.bestDmg = Math.max(R.bestDmg, r.dmg); R.bestStreak = Math.max(R.bestStreak, r.streak);
+    if (r.win && r.mode === 'boss' && r.bossTeam === 1 && (!R.fastGiant || r.time < R.fastGiant)) R.fastGiant = r.time;
+    if (r.win && r.mode === 'capture') R.bestCapture = Math.max(R.bestCapture, r.score[0] - r.score[1]);
+    // campaign stars: one for winning, two for winning with at most two losses, three for never being destroyed
+    if (r.win && r.level) { const st = r.deaths === 0 ? 3 : r.deaths <= 2 ? 2 : 1; R.stars[r.level.n] = Math.max(R.stars[r.level.n] || 0, st); r.stars = st; }
+    const got = [];
+    MEDALS.forEach(m => { if (!R.medals.includes(m[0]) && m[3](r, R)) { R.medals.push(m[0]); got.push(m[1]); } });
+    save.credits += got.length * MEDAL_PAY;
+    return got;
+  }
+  function showMedals() {
+    const R = recs(), cell = (k, v) => '<div class="stat"><dt>' + k + '</dt><dd class="num">' + v + '</dd></div>', mmss = t => Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0');
+    dialog('<h2>Medals and records</h2><p>' + R.medals.length + ' of ' + MEDALS.length + ' medals earned. Each new medal pays ' + MEDAL_PAY + ' credits.</p><ul class="medals">' +
+      MEDALS.map(m => '<li class="' + (R.medals.includes(m[0]) ? 'got' : '') + '"><b>' + m[1] + '</b>' + m[2] + (R.medals.includes(m[0]) ? '<span class="sr"> Earned.</span>' : '') + '</li>').join('') + '</ul>' +
+      '<h3>Records</h3><dl class="stats">' + cell('Battles won', R.wins + ' of ' + R.battles) + cell('Mechs destroyed', R.kills) + cell('Most in one battle', R.bestKills) + cell('Longest streak', R.bestStreak) + cell('Most damage', R.bestDmg.toLocaleString('en-US')) +
+      cell('Fastest giant kill', R.fastGiant ? mmss(R.fastGiant) : 'None yet') + cell('Best capture win', R.bestCapture ? 'by ' + R.bestCapture : 'None yet') + cell('Campaign stars', starTotal() + ' of ' + MG.CAMPAIGN.length * 3) + '</dl>' +
+      '<div class="row"><button type="button" class="primary" data-act="close">Back</button></div>');
+    $('dialog').classList.add('wide');
+  }
+  $('btn-medals').addEventListener('click', showMedals);
+  if (innerWidth < 520) $('btn-guide').textContent = 'Guide';
+
   // ---------- game modes ----------
   const MODES = [['free', 'Free battle', 'Team battle. Your squad is blue. Five minutes on the clock, and the team that has destroyed the most mechs when it runs out wins.'],
     ['boss', 'Giant hunt', 'Six pilots. A wheel picks one to become a giant mech with a huge amount of armor and five guns: one on the head, two on the shoulders and two on the hands. The other five team up to bring it down. The giant wins if it is still standing after five minutes.'],
+    ['capture', 'Capture', 'Five beacons are spread across the map. Stand in a beacon\'s circle until the ring ticks round to blue and it is yours. The red team is doing the same. Holding three or more scores points, and the first team to 100 wins.'],
     ['campaign', 'Campaign', 'Ten levels that get harder as you go, with a giant boss at level 5 and level 10. Win a level to open the next one.']];
   let campLevel = -1, bossPick = null;
   function optRow(list, cur, act) {
@@ -270,7 +322,7 @@
       if (campLevel < 0 || campLevel > done) campLevel = Math.min(done, MG.CAMPAIGN.length - 1);
       const lv = MG.CAMPAIGN[campLevel];
       body += '<div class="levels">' + MG.CAMPAIGN.map((l, n) => '<button type="button" data-act="level" data-d="' + n + '"' + (n > done ? ' disabled' : '') + ' class="' + (n === campLevel ? 'on ' : '') + (l.boss ? 'bosslv ' : '') + (n < done ? 'won' : '') + '" aria-pressed="' + (n === campLevel) + '" aria-label="Level ' + (n + 1) + (n < done ? ', won' : n > done ? ', locked' : '') + '">' + (n + 1) + '</button>').join('') + '</div>' +
-        '<p class="diffnote"><b>Level ' + (campLevel + 1) + ': ' + lv.name + '.</b> ' + lv.desc + ' Pays ' + lv.pay + ' credits.' + (done >= MG.CAMPAIGN.length ? ' You have beaten the campaign. Replay any level you like.' : '') + '</p>';
+        '<p class="diffnote"><b>Level ' + (campLevel + 1) + ': ' + lv.name + '.</b> ' + lv.desc + ' Pays ' + lv.pay + ' credits.' + (recs().stars[campLevel] ? ' Your best: <span class="stars" aria-label="' + recs().stars[campLevel] + ' of 3 stars">' + '\u2605'.repeat(recs().stars[campLevel]) + '\u2606'.repeat(3 - recs().stars[campLevel]) + '</span>.' : '') + (done >= MG.CAMPAIGN.length ? ' You have beaten the campaign. Replay any level you like.' : '') + '</p>';
       go = 'Start level ' + (campLevel + 1);
     } else {
       body += mapRow() + diffRow(); if (gm === 'boss') go = 'Spin the wheel';
@@ -286,6 +338,7 @@
   function startChosen() {
     const gm = save.mode || 'free';
     if (gm === 'boss') wheelDialog();
+    else if (gm === 'capture') startBattle(false, { mode: 'capture' });
     else if (gm === 'campaign') startBattle(false, { mode: 'campaign', level: Object.assign({ n: campLevel }, MG.CAMPAIGN[campLevel]) });
     else startBattle();
   }
@@ -382,7 +435,7 @@
     keys.clear();
     battle = MG.Battle(engine, save, onBattleEnd, opts);
     mode = 'battle'; paused = false; $('menu').hidden = true; $('hud').hidden = false; setOffsets(); grab();
-    MG.Sfx.startMusic(((opts && opts.level && opts.level.map) || save.map) !== 'carrier');
+    MG.Sfx.startMusic(!/carrier|ship/.test((opts && opts.level && opts.level.map) || save.map));
     if (withGuide === true || (!save.guided && !opts)) startGuide(); else stopGuide(false);
   }
 
@@ -468,6 +521,7 @@
     save.credits += r.credits; save.battles++; if (r.win && r.mode !== 'campaign') save.wins++;
     const L = r.level, last = L && L.n === MG.CAMPAIGN.length - 1, firstClear = L && r.win && (save.campaign || 0) <= L.n;
     if (firstClear) save.campaign = L.n + 1;
+    const newMedals = recordBattle(r);
     MG.persist(save);
     let title = r.forfeit ? 'Withdrawn' : r.win ? 'Victory' : r.draw ? 'Draw' : 'Defeat', note = '', extra = '';
     if (r.mode === 'boss' && !r.forfeit) note = r.bossTeam === 0 ? (r.win ? 'You were still standing when the clock ran out. The giant wins.' : 'The five of them brought you down.') : (r.win ? 'Your team brought the giant down.' : 'The giant was still standing when the clock ran out.');
@@ -478,7 +532,9 @@
       else if (!r.win) extra = '<button type="button" class="primary" data-act="nextlevel" data-d="' + L.n + '">Try again</button>';
     }
     const cell = (k, v) => '<div class="stat"><dt>' + k + '</dt><dd class="num">' + v + '</dd></div>';
-    dialog('<h2>' + title + '</h2><p>' + (note ? note + ' ' : '') + 'Final score ' + r.score[0] + ' to ' + r.score[1] + '.</p><dl class="stats">' + cell('Mechs destroyed', r.kills) + cell('Times destroyed', r.deaths) + cell('Damage dealt', r.dmg.toLocaleString('en-US')) + cell('Credits earned', '+' + r.credits) + '</dl><div class="row"><button type="button"' + (extra ? '' : ' class="primary"') + ' data-act="hangar">Back to hangar</button>' + extra + '</div>');
+    if (r.stars) note += (note ? ' ' : '') + 'Stars: <span class="stars" aria-label="' + r.stars + ' of 3 stars">' + '\u2605'.repeat(r.stars) + '\u2606'.repeat(3 - r.stars) + '</span>.';
+    const medalHtml = newMedals.map(n => '<p class="newmedal">New medal: ' + n + '. +' + MEDAL_PAY + ' credits</p>').join('');
+    dialog('<h2>' + title + '</h2>' + medalHtml + '<p>' + (note ? note + ' ' : '') + 'Final score ' + r.score[0] + ' to ' + r.score[1] + '.</p><dl class="stats">' + cell('Mechs destroyed', r.kills) + cell('Times destroyed', r.deaths) + cell('Damage dealt', r.dmg.toLocaleString('en-US')) + cell('Credits earned', '+' + r.credits) + '</dl><div class="row"><button type="button"' + (extra ? '' : ' class="primary"') + ' data-act="hangar">Back to hangar</button>' + extra + '</div>');
   }
   function endBattle() {
     if (battle) battle.scene.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) { const m = Array.isArray(o.material) ? o.material : [o.material]; m.forEach(x => { if (x.map) x.map.dispose(); x.dispose(); }); } });
