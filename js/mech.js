@@ -328,6 +328,23 @@
         cb(g, m.paint2, 1.2, 0.2, 1.0, 0, y - 0.55, 0.3, 0.06);
         mz(0, y, 3.4);
         break;
+      case 'grapple': {
+        // a cable drum with a three-fingered claw on the front
+        cb(g, m.paint, 1.1, 1.1, 2.0, 0, y, 0.3, 0.16);
+        cyl(g, m.dark, 0.6, 1.3, 0, y, -0.2, 'x'); cyl(g, m.steel, 0.3, 1.0, 0, y, 1.6, 'z');
+        cyl(g, m.dark, 0.45, 0.4, 0, y, 2.2, 'z');
+        [0, 1, 2].forEach(i => { const a = i * PI * 2 / 3 + PI / 2, c = cb(g, m.steel, 0.22, 0.22, 1.5, Math.cos(a) * 0.5, y + Math.sin(a) * 0.5, 3.0, 0.05); c.rotation.set(Math.sin(a) * 0.35, -Math.cos(a) * 0.35, 0); cb(g, m.paint2, 0.26, 0.26, 0.4, Math.cos(a) * 0.32, y + Math.sin(a) * 0.32, 3.75, 0.05); });
+        mz(0, y, 3.4);
+        break;
+      }
+      case 'hammer':
+        // a long shaft with a great block of a head
+        cb(g, m.paint, 1.0, 1.0, 1.6, 0, y, 0.1, 0.16);
+        cyl(g, m.steel, 0.2, 3.4, 0, y, 2.2, 'z'); cyl(g, m.dark, 0.3, 0.5, 0, y, 1.0, 'z');
+        cb(g, m.dark, 2.3, 1.3, 1.3, 0, y, 4.1, 0.14); cb(g, m.paint2, 2.5, 0.9, 0.9, 0, y, 4.1, 0.08);
+        cb(g, m.steel, 0.2, 1.4, 1.4, 1.2, y, 4.1, 0.03); cb(g, m.steel, 0.2, 1.4, 1.4, -1.2, y, 4.1, 0.03);
+        mz(0, y, 4.1);
+        break;
       case 'rail':
         cb(g, m.paint, 1.1, 1.2, 2.4, 0, y, -0.2, 0.18);
         cb(g, m.steel, 0.22, 0.9, 5.2, 0.3, y, 3.2, 0.06); cb(g, m.steel, 0.22, 0.9, 5.2, -0.3, y, 3.2, 0.06);

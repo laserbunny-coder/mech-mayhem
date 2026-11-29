@@ -398,6 +398,52 @@
       else if (d.fire === 'rocket') { addShot(u, w, makeRocket(), { smoke: true, target: seekTarget(u, d) }); fx.muzzle(muz, 0xffb060, 4); }
       Sfx.play(d.fire, vol);
     }
+    // Grapple claw: shoot a claw on a cable. If it bites an enemy it drags that mech in and crushes it until it lets go.
+    function grapple(u, w, dt, want) {
+      const d = w.def, g = w.grab;
+      if (g) {
+        const e = g.e;
+        if (!e.alive || time > g.until || u.stunT > 0) { w.grab = null; w.cd = d.interval; return; }
+        muz.copy(w.muzzles[0]); w.pivot.localToWorld(muz); centerOf(e, tv2);
+        fx.beam(muz, tv2, 0xc8d2dc, 0.28, 0.05);
+        const dx = u.pos.x - e.pos.x, dz = u.pos.z - e.pos.z, dist = Math.hypot(dx, dz), stop = u.mech.radius + e.mech.radius + 2;
+        // a giant is too heavy to drag
+        if (dist > stop && !e.giant) { const st = Math.min(dist - stop, d.pull * dt); detach(e); e.pos.x += dx / dist * st; e.pos.z += dz / dist * st; collide(e); }
+        if (Math.random() < dt * 8) fx.spark(tv2, 0xffe0a0, 1);
+        w.kick = 0.3; damage(e, d.dmg * dt, u, 'grip'); return;
+      }
+      if (!want || w.cd > 0) return;
+      shotDir(u, w, 0); const h = rayHit(muz, dir, d.range, u.team), end = tv2.copy(muz).addScaledVector(dir, h.t);
+      fx.beam(muz, end, 0xc8d2dc, 0.28, 0.16); fx.spark(end, 0xffe0a0, 3); w.kick = 1;
+      Sfx.play('scatter', clamp(1 - u.pos.distanceTo(player.pos) / 240, 0, 1) * (u.isPlayer ? 1 : 0.6));
+      if (h.unit) { w.grab = { e: h.unit, until: time + d.hold }; w.cd = 0; if (h.unit.isPlayer) feed(u.name + ' has you in a grapple claw', 'enemy'); }
+      else { w.cd = 1.2; if (h.st) hitStruct(h, 40, u); }
+    }
+    // Hammer arm: a swing at anything within reach, otherwise a throw in a high arc. A thrown hit stuns.
+    const hamHead = new T.BoxGeometry(2.3, 1.3, 1.3), hamShaft = new T.CylinderGeometry(0.2, 0.2, 3.2, 6); hamShaft.rotateX(PI / 2);
+    function hammerHit(u, d, h, p, thrown) {
+      const near = clamp(1 - p.distanceTo(player.pos) / 220, 0, 1);
+      if (h.unit) {
+        const e = h.unit; damage(e, d.dmg, u);
+        // only a throw stuns, giants shrug it off, and nobody can be stunned again straight away
+        if (thrown && e.alive && !e.giant && time > (e.stunFree || 0)) { e.stunT = d.stun; e.stunFree = time + d.stun + 4; if (e.isPlayer) feed('Stunned. Your guns are down for ' + d.stun + ' seconds', 'enemy'); else if (u.isPlayer) feed('You stunned ' + e.name, 'ally'); }
+        fx.spark(p, 0xfff0a0, 8);
+      } else if (h.st) hitStruct(h, d.dmg * 2, u);
+      else if (h.hit) { hitBuilding(h.box, d.dmg * d.bld, u, p); fx.explosion(p, 2.4); fx.smoke(p, 4, 0x8a8a8a); }
+      Sfx.play('shell', near); if (near > 0.75) shake = Math.min(1, shake + 0.35);
+    }
+    function hammer(u, w) {
+      const d = w.def; shotDir(u, w, 0); w.kick = 1.6;
+      const h = rayHit(muz, dir, 11, u.team);
+      if (h.hit) { hammerHit(u, d, h, tv2.copy(muz).addScaledVector(dir, h.t).clone(), false); return; }
+      // loft the throw so it comes down about where the thrower is aiming
+      const dist = Math.min(d.range, muz.distanceTo(u.aim)), loft = 0.5 * Math.asin(Math.min(1, d.g * dist / (d.speed * d.speed)));
+      const yawD = Math.atan2(dir.x, dir.z), pit = Math.min(1.2, Math.asin(clamp(dir.y, -1, 1)) + loft);
+      dir.set(Math.sin(yawD) * Math.cos(pit), Math.sin(pit), Math.cos(yawD) * Math.cos(pit));
+      const m = new T.Group(); m.add(new T.Mesh(hamShaft, shellM)); const hd = new T.Mesh(hamHead, u.mech.mats.paint2); hd.position.z = 1.9; m.add(hd);
+      addShot(u, w, m, { g: d.g, hammer: true, life: 5 });
+      Sfx.play('scatter', clamp(1 - u.pos.distanceTo(player.pos) / 240, 0, 1) * 0.7);
+    }
     // Flamethrower: a continuous stream. Anything in the stream heats up, and damage scales smoothly with heat.
     function flame(u, w, dt) {
       const d = w.def; shotDir(u, w, 0.02);
@@ -795,9 +841,12 @@
       for (const k of ['paint', 'paint2', 'dark', 'steel']) { m[k].emissive.copy(hotC); m[k].emissiveIntensity = u.heat * 1.5; }
     }
     function updateWeapons(u, dt, fire1, fire2) {
+      if (u.stunT > 0) { u.stunT -= dt; if (Math.random() < dt * 14) fx.spark(tv.set(u.pos.x + (Math.random() - 0.5) * 4, u.pos.y + u.mech.topY + 1, u.pos.z + (Math.random() - 0.5) * 4), 0x9fd0ff, 1); }
       for (const w of u.mech.weapons) {
         w.cd -= dt;
-        const want = w.group === 0 ? fire1 : fire2;
+        const want = (w.group === 0 ? fire1 : fire2) && !(u.stunT > 0);
+        if (w.def.fire === 'grapple') { grapple(u, w, dt, want); continue; }
+        if (w.def.fire === 'hammer') { if (want && w.cd <= 0) { w.cd = w.def.interval; hammer(u, w); } continue; }
         if (w.def.fire === 'flame') { w.cd = 0; if (want) flame(u, w, dt); continue; }
         if (w.salvoLeft > 0) { w.salvoT -= dt; if (w.salvoT <= 0) { for (let k = 0; k < (w.def.volley || 1) && w.salvoLeft > 0; k++) { launch(u, w); w.salvoLeft--; } w.salvoT = w.def.salvoGap; } continue; }
         if (want && w.cd <= 0) {
@@ -825,6 +874,7 @@
         if (s.pass) s.pass.off = false;
         if (h.hit || s.life <= 0) {
           s.pos.addScaledVector(dir, Math.min(h.t, step));
+          if (s.hammer) { if (h.hit) hammerHit(s.owner, s.def, h, s.pos, true); scene.remove(s.mesh); shots.splice(i, 1); continue; }
           if (h.hit && !h.unit) hitBuilding(h.box, s.def.dmg, s.owner, s.pos);
           if (h.st && (!s.def.splash || h.mine)) { hitStruct(h, s.def.dmg, s.owner); fx.spark(s.pos, 0xffe0a0, 2); }
           if (s.def.splash) blast(s.pos, s.def.splash, s.def.dmg, s.owner, h.unit, s.raw);
@@ -839,6 +889,7 @@
           scene.remove(s.mesh); shots.splice(i, 1); continue;
         }
         if (s.g) s.mesh.lookAt(tv.copy(s.pos).add(dir));
+        if (s.hammer) s.mesh.rotateX(time * 16);   // tumbling end over end
         s.trail -= dt;
         if (s.smoke && s.trail <= 0) { s.trail = 0.035; fx.smoke(s.pos, 1.3, 0xbbbbbb); fx.spawn(s.pos, 0xffa040, 1.6, 0.08); }
         if (s.glow && s.trail <= 0) { s.trail = 0.03; fx.spawn(s.pos, s.glow, 3.4, 0.22); }

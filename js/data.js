@@ -27,6 +27,8 @@ window.MG = window.MG || {};
   add('weapon', 'inferno', { name: 'Inferno flamethrower', desc: 'Short-range stream of fire. Heats the target until its armor melts away smoothly.', weight: 5, fire: 'flame', dmg: 240, interval: 0.05, range: 75, price: 900 });
   add('weapon', 'maul', { name: 'Maul 120 cannon', desc: 'Slow heavy shell that explodes on impact.', weight: 9, fire: 'shell', dmg: 165, splash: 7.5, interval: 1.6, speed: 170, spread: 0.004, range: 460, price: 700 });
   add('weapon', 'nova', { name: 'Nova plasma thrower', desc: 'Slow glowing orbs that hit very hard.', weight: 8, fire: 'plasma', dmg: 200, splash: 5, interval: 1.25, speed: 80, spread: 0.006, range: 300, price: 1300 });
+  add('weapon', 'grapple', { name: 'Grapple claw', desc: 'Fires a claw on a cable. Grab an enemy up to 110 m away, drag it right up to you and crush it for as long as the claw holds on.', weight: 6, fire: 'grapple', dmg: 110, interval: 5, hold: 3.5, pull: 38, range: 110, price: 1100 });
+  add('weapon', 'hammer', { name: 'Hammer arm', desc: 'Up close it smashes, and it knocks buildings down far faster than guns do. At range it is thrown in a high arc, and a hit stuns the enemy so it cannot fire for three seconds.', weight: 8, fire: 'hammer', dmg: 200, bld: 6, stun: 3, interval: 2.2, speed: 75, g: 40, range: 130, price: 1200 });
   add('weapon', 'javelin', { name: 'Javelin railgun', desc: 'One instant shot across the whole arena. Long recharge.', weight: 11, fire: 'rail', dmg: 400, interval: 3.4, range: 650, price: 1600 });
 
   add('module', 'booster', { name: 'Dash booster', desc: 'Short burst of speed to dodge or close in. Fit two for double the burst.', weight: 3, price: 500 });
@@ -166,7 +168,8 @@ window.MG = window.MG || {};
     if (!w) return 0;
     if (w.fire === 'rocket') return w.dmg * w.salvo / (w.interval + w.salvo / (w.volley || 1) * w.salvoGap);
     if (w.fire === 'scatter') return w.dmg * w.pellets / w.interval;
-    if (w.fire === 'flame') return w.dmg; // already damage per second at full heat
+    if (w.fire === 'flame') return w.dmg;
+    if (w.fire === 'grapple') return w.dmg * w.hold / (w.hold + w.interval); // already damage per second at full heat
     return w.dmg * (w.burst || 1) / w.interval;
   };
 
@@ -212,7 +215,7 @@ window.MG = window.MG || {};
     const lvl = Math.min(3, tier);
     const legs = [['strider', 'bulwark'], ['strider', 'bulwark', 'raptor'], ['strider', 'bulwark', 'raptor', 'arachnid'], ['bulwark', 'raptor', 'arachnid', 'crawler', 'strider']][lvl];
     const torso = [['scout', 'vanguard'], ['scout', 'vanguard'], ['scout', 'vanguard', 'citadel'], ['vanguard', 'citadel', 'scout']][lvl];
-    const wp = [['hornet', 'lance'], ['hornet', 'lance', 'swarm', 'scatter', 'vulcan'], ['hornet', 'lance', 'swarm', 'scatter', 'maul', 'nova', 'inferno', 'vulcan'], ['hornet', 'swarm', 'scatter', 'maul', 'nova', 'javelin', 'lance', 'inferno', 'vulcan']][lvl];
+    const wp = [['hornet', 'lance'], ['hornet', 'lance', 'swarm', 'scatter', 'vulcan'], ['hornet', 'lance', 'swarm', 'scatter', 'maul', 'nova', 'inferno', 'vulcan', 'hammer'], ['hornet', 'swarm', 'scatter', 'maul', 'nova', 'javelin', 'lance', 'inferno', 'vulcan', 'grapple', 'hammer']][lvl];
     const lo = { legs: pick(legs), torso: pick(torso), armL: pick(wp), armR: pick(wp), shL: null, shR: null, mod1: null, mod2: null, paint: 0, mounts: {} };
     if (lvl >= 1 && rnd() < 0.7) lo.shL = pick(wp);
     if (lvl >= 2 && rnd() < 0.5) lo.shR = pick(wp);
